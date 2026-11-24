@@ -1,5 +1,9 @@
 package com.femi.gallery.presentation.settings
 
+import android.net.Uri
+import android.content.Intent
+import android.content.Context
+import android.content.ActivityNotFoundException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Brightness6
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -472,6 +477,16 @@ fun SettingsScreen(
             ClipModelCard()
 
             LockedProtectionCard()
+
+            // The app is free; this only opens a page in the browser, so the app itself still needs no internet.
+            SettingsGroup(title = stringResource(R.string.settings_group_support)) {
+                SettingActionCard(
+                    icon = Icons.Outlined.FavoriteBorder,
+                    title = stringResource(R.string.settings_support_title),
+                    summary = stringResource(R.string.settings_support_summary),
+                    onClick = { openSupportPage(context) },
+                )
+            }
         }
         }
 
@@ -654,6 +669,18 @@ fun SettingSwitchCard(
             )
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
+    }
+}
+
+/** Where people can show some love for the app (a Selar page, in naira). */
+private const val SUPPORT_URL = "https://selar.com/showlove/femi396w1wue"
+
+/** Opens the support page in the browser; does nothing when the phone has no browser. */
+private fun openSupportPage(context: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL)).apply { addCategory(Intent.CATEGORY_BROWSABLE) }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
     }
 }
 

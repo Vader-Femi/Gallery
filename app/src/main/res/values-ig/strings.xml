@@ -526,4 +526,7 @@
     <string name="settings_private_sharing">Kekọrịta na nzuzo</string>
     <string name="settings_private_sharing_summary">Wepụ ebe, oge na nkọwa kamera na foto tupu a kekọrịta (a na-ekekọrịta vidiyo dị ka ọ dị)</string>
     <string name="private_share_failed">Enweghị ike iwepụ nkọwa na foto, ya mere ekekọrịtaghị ihe ọ bụla.</string>
+    <string name="settings_group_support">Nkwado</string>
+    <string name="settings_support_title">Kwado Gallery</string>
+    <string name="settings_support_summary">Gallery bụ n\'efu. Ọ bụrụ na ọ masịrị gị, ị nwere ike igosi ịhụnanya. Nke a na-emepe peeji na brawza gị (ngwa ahụ n\'onwe ya anaghị eji ịntanetị).</string>
 </resources>

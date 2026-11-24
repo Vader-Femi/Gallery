@@ -526,4 +526,7 @@
     <string name="settings_private_sharing">Pínpín pẹ̀lú àbò</string>
     <string name="settings_private_sharing_summary">Yọ ibi, àkókò àti àlàyé kámẹ́rà kúrò nínú àwọn fọ́tò kí a tó pín (a máa ń pín fídíò bí ó ṣe wà)</string>
     <string name="private_share_failed">Kò ṣeé yọ àlàyé kúrò nínú fọ́tò kan, nítorí náà a kò pín nǹkan kan.</string>
+    <string name="settings_group_support">Atilẹyin</string>
+    <string name="settings_support_title">Ṣe atilẹyin fun Gallery</string>
+    <string name="settings_support_summary">Gallery jẹ ọfẹ. Ti o ba fẹran rẹ, o le fi ifẹ han. Eyi ṣii oju-iwe kan ninu aṣawakiri rẹ (ohun elo naa funrarẹ ko lo intanẹẹti).</string>
 </resources>

@@ -529,5 +529,8 @@
     <string name="settings_private_sharing">Private sharing</string>
     <string name="settings_private_sharing_summary">Remove location, time and camera details from photos before sharing (videos are shared as they are)</string>
     <string name="private_share_failed">Couldn\'t remove the details from a photo, so nothing was shared.</string>
+    <string name="settings_group_support">Support</string>
+    <string name="settings_support_title">Support Gallery</string>
+    <string name="settings_support_summary">Gallery is free. If you like it, you can show some love. This opens a page in your browser (the app itself stays offline).</string>
 </resources>
 

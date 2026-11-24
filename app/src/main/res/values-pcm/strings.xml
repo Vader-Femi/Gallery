@@ -526,4 +526,7 @@
     <string name="settings_private_sharing">Private sharing</string>
     <string name="settings_private_sharing_summary">Remove di place, time and camera details from photos before you share (videos go as dem be)</string>
     <string name="private_share_failed">E no fit remove di details from one photo, so nothing go share.</string>
+    <string name="settings_group_support">Support</string>
+    <string name="settings_support_title">Support Gallery</string>
+    <string name="settings_support_summary">Gallery na free. If you like am, you fit show love. This one go open one page for your browser (the app itself no dey use internet).</string>
 </resources>
