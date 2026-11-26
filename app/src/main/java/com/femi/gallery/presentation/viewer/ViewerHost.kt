@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -159,11 +161,14 @@ fun ViewerHost(
     val showing = viewerEntry?.destination?.route == GalleryRoutes.VIEWER
 
     // The photo flies into its grid cell, and only then is the viewer removed.
+    val haptic = LocalHapticFeedback.current
     val closeRequest = session.closeRequest
     LaunchedEffect(closeRequest) {
         val request = closeRequest ?: return@LaunchedEffect
         try {
             session.drag.flyTo(request.cell, request.mediaWidth, request.mediaHeight, request.durationMillis, request.startsMoving)
+            // The photo has landed in its cell.
+            haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
         } finally {
             withContext(NonCancellable) {
                 session.closeRequest = null

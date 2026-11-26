@@ -156,6 +156,11 @@ import java.util.Locale
 import androidx.media3.common.MediaItem as PlayerMediaItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val Tag = "Viewer"
 private const val ThumbnailRequestSize = 512
@@ -256,6 +261,30 @@ private fun ViewerContent(
 
             val current = items.peekOrNull(pagerState.currentPage)
             LaunchedEffect(current?.id) { onCurrentItemChange(current) }
+
+            // A tick as the photo changes, whether the page or the strip under it was swiped.
+            val haptic = LocalHapticFeedback.current
+            LaunchedEffect(pagerState) {
+                snapshotFlow { pagerState.currentPage }.drop(1).collect {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+            }
+
+            // A firm tap as the pull passes the point where letting go closes the photo (or shows its details), and a soft
+            // one if it is pulled back. Nothing while the photo flies into its cell.
+            LaunchedEffect(drag) {
+                var before = PullZone.None
+                snapshotFlow { if (drag.closing) null else ViewerDragMath.pullZone(drag.offsetY, drag.containerHeight) }
+                    .filterNotNull()
+                    .collect { zone ->
+                        if (zone != before) {
+                            haptic.performHapticFeedback(
+                                if (zone == PullZone.None) HapticFeedbackType.SegmentTick else HapticFeedbackType.GestureThresholdActivate,
+                            )
+                            before = zone
+                        }
+                    }
+            }
             var isMotionPlaying by remember(current?.id) { mutableStateOf(false) }
             LaunchedEffect(current?.id) {
                 viewModel.checkTextFor(current)

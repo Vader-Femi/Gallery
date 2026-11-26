@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,6 +77,21 @@ fun FloatingNavigationBar(
 ) {
     val isInspectionMode = androidx.compose.ui.platform.LocalInspectionMode.current
     var isVisible by remember { mutableStateOf(isInspectionMode) }
+
+    // A tick for changing tab, a lighter click for search and menu; tapping the tab you are on is silent.
+    val haptic = LocalHapticFeedback.current
+    val destinationClick: (GalleryDestination) -> Unit = { destination ->
+        if (!currentDestinationSelected(destination)) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onDestinationClick(destination)
+    }
+    val searchClick: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        onSearchClick()
+    }
+    val menuClick: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        onMenuClick()
+    }
 
     LaunchedEffect(Unit) {
         isVisible = true
@@ -165,7 +182,7 @@ fun FloatingNavigationBar(
                             VerticalNavigationItem(
                                 destination = destination,
                                 isSelected = isSelected,
-                                onClick = { onDestinationClick(destination) },
+                                onClick = { destinationClick(destination) },
                             )
                         }
 
@@ -179,7 +196,7 @@ fun FloatingNavigationBar(
                         // Search button with AI badge
                         Box(contentAlignment = Alignment.TopEnd) {
                             Surface(
-                                onClick = onSearchClick,
+                                onClick = searchClick,
                                 shape = CircleShape,
                                 color = searchButtonColor,
                                 tonalElevation = 2.dp,
@@ -205,7 +222,7 @@ fun FloatingNavigationBar(
                         }
 
                         Surface(
-                            onClick = onMenuClick,
+                            onClick = menuClick,
                             shape = CircleShape,
                             color = menuButtonColor,
                             tonalElevation = 2.dp,
@@ -255,7 +272,7 @@ fun FloatingNavigationBar(
                                 destination = destination,
                                 isSelected = isSelected,
                                 alwaysShowLabel = alwaysShowLabel,
-                                onClick = { onDestinationClick(destination) },
+                                onClick = { destinationClick(destination) },
                             )
                         }
                     }
@@ -271,7 +288,7 @@ fun FloatingNavigationBar(
                     // Search button with AI badge
                     Box(contentAlignment = Alignment.TopEnd) {
                         Surface(
-                            onClick = onSearchClick,
+                            onClick = searchClick,
                             shape = CircleShape,
                             color = searchButtonColor,
                             tonalElevation = 6.dp,
@@ -298,7 +315,7 @@ fun FloatingNavigationBar(
                     }
 
                     Surface(
-                        onClick = onMenuClick,
+                        onClick = menuClick,
                         shape = CircleShape,
                         color = menuButtonColor,
                         tonalElevation = 6.dp,

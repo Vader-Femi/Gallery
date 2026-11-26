@@ -18,6 +18,9 @@ data class PhotoRect(val left: Float, val top: Float, val right: Float, val bott
     val centerY: Float get() = (top + bottom) / 2f
 }
 
+/** What letting go of a pulled photo would do: close it, show its details, or put it back. */
+internal enum class PullZone { None, Close, Info }
+
 /** The size in pixels of a photo shown whole (contained). */
 internal data class PhotoSize(val width: Float, val height: Float)
 
@@ -139,6 +142,13 @@ internal object ViewerDragMath {
     enum class Release { Dismiss, ShowInfo, Restore }
 
     /** 0 while the photo is at rest or pulled up, up to 1 when it has been pulled all the way down. */
+    /** What letting go would do from here, as far as the pull alone says (a fast fling can decide otherwise). */
+    fun pullZone(offsetY: Float, height: Float): PullZone = when {
+        progress(offsetY, height) >= DISMISS_AT_PROGRESS -> PullZone.Close
+        offsetY <= -height * INFO_AT_FRACTION && height > 0f -> PullZone.Info
+        else -> PullZone.None
+    }
+
     fun progress(offsetY: Float, height: Float): Float =
         if (height <= 0f) 0f else (offsetY / (height * FULL_DRAG_FRACTION)).coerceIn(0f, 1f)
 

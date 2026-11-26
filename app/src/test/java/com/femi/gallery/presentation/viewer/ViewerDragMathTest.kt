@@ -167,4 +167,36 @@ class ViewerDragMathTest {
         assertEquals(b, ViewerDragMath.lerp(a, b, 1f))
         assertEquals(PhotoRect(50f, 50f, 150f, 250f), ViewerDragMath.lerp(a, b, 0.5f))
     }
+
+    @Test
+    fun pullZoneFollowsTheSameThresholdsAsLettingGo() {
+        val height = 2400f
+        // Barely pulled: nothing.
+        assertEquals(PullZone.None, ViewerDragMath.pullZone(0f, height))
+        assertEquals(PullZone.None, ViewerDragMath.pullZone(50f, height))
+        // Pulled down far enough: closes.
+        val closeAt = height * ViewerDragMath.FULL_DRAG_FRACTION * ViewerDragMath.DISMISS_AT_PROGRESS
+        assertEquals(PullZone.None, ViewerDragMath.pullZone(closeAt - 1f, height))
+        assertEquals(PullZone.Close, ViewerDragMath.pullZone(closeAt + 1f, height))
+        // Pulled up a little: details.
+        val infoAt = height * ViewerDragMath.INFO_AT_FRACTION
+        assertEquals(PullZone.None, ViewerDragMath.pullZone(-infoAt + 1f, height))
+        assertEquals(PullZone.Info, ViewerDragMath.pullZone(-infoAt - 1f, height))
+        // Not measured yet: nothing.
+        assertEquals(PullZone.None, ViewerDragMath.pullZone(-500f, 0f))
+    }
+
+    @Test
+    fun theZonesAgreeWithRelease() {
+        val height = 2400f
+        for (offset in listOf(-400f, -150f, -100f, -10f, 0f, 100f, 400f, 600f, 900f)) {
+            val zone = ViewerDragMath.pullZone(offset, height)
+            val release = ViewerDragMath.release(offset, velocityY = 0f, height = height)
+            when (zone) {
+                PullZone.Close -> assertEquals(ViewerDragMath.Release.Dismiss, release)
+                PullZone.Info -> assertEquals(ViewerDragMath.Release.ShowInfo, release)
+                PullZone.None -> assertEquals(ViewerDragMath.Release.Restore, release)
+            }
+        }
+    }
 }
