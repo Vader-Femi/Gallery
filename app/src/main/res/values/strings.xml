@@ -532,5 +532,7 @@
     <string name="settings_group_support">Support</string>
     <string name="settings_support_title">Support Gallery</string>
     <string name="settings_support_summary">Gallery is free. If you like it, you can show some love. This opens a page in your browser (the app itself stays offline).</string>
+    <string name="settings_expressive_haptics">Expressive haptics</string>
+    <string name="settings_expressive_haptics_summary">Little taps and ticks as you select, swipe and switch things. Turn off to save a little battery.</string>
 </resources>
 

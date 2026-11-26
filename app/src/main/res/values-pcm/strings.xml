@@ -529,4 +529,6 @@
     <string name="settings_group_support">Support</string>
     <string name="settings_support_title">Support Gallery</string>
     <string name="settings_support_summary">Gallery na free. If you like am, you fit show love. This one go open one page for your browser (the app itself no dey use internet).</string>
+    <string name="settings_expressive_haptics">Touch vibration</string>
+    <string name="settings_expressive_haptics_summary">Small tap and vibration when you dey select, swipe or switch things. Off am to save small battery.</string>
 </resources>

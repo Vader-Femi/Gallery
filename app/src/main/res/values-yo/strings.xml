@@ -529,4 +529,6 @@
     <string name="settings_group_support">Atilẹyin</string>
     <string name="settings_support_title">Ṣe atilẹyin fun Gallery</string>
     <string name="settings_support_summary">Gallery jẹ ọfẹ. Ti o ba fẹran rẹ, o le fi ifẹ han. Eyi ṣii oju-iwe kan ninu aṣawakiri rẹ (ohun elo naa funrarẹ ko lo intanẹẹti).</string>
+    <string name="settings_expressive_haptics">Gbigbọn ifọwọkan</string>
+    <string name="settings_expressive_haptics_summary">Awọn gbigbọn kekere nigbati o ba yan, ra tabi yi nkan pada. Pa a lati fi batiri pamọ diẹ.</string>
 </resources>

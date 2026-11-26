@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Brightness6
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -85,6 +86,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.R
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
@@ -148,6 +152,7 @@ fun SettingsScreen(
     val backgroundScan by viewModel.backgroundScan.collectAsStateWithLifecycle()
     val faceRecognition by viewModel.faceRecognition.collectAsStateWithLifecycle()
     val privateSharing by viewModel.privateSharing.collectAsStateWithLifecycle()
+    val expressiveHaptics by viewModel.expressiveHaptics.collectAsStateWithLifecycle()
     var showEraseFaces by remember { mutableStateOf(false) }
     val scanOnlyCharging by viewModel.scanOnlyWhileCharging.collectAsStateWithLifecycle()
 
@@ -313,6 +318,19 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    // Little taps and ticks; off saves a little battery.
+                    SettingSwitchCard(
+                        icon = Icons.Outlined.Vibration,
+                        title = stringResource(R.string.settings_expressive_haptics),
+                        summary = stringResource(R.string.settings_expressive_haptics_summary),
+                        checked = expressiveHaptics,
+                        onCheckedChange = { enabled ->
+                            // Open the gate at once, so that the tap that confirms "on" is felt.
+                            if (enabled) HapticsGate.enabled = true
+                            viewModel.setExpressiveHaptics(enabled)
+                        },
+                    )
                 }
             }
 
@@ -647,6 +665,12 @@ fun SettingSwitchCard(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    // A switch gives a tap that says on or off, whether it is pressed or the whole row is.
+    val toggle: (Boolean) -> Unit = { on ->
+        onCheckedChange(on)
+        haptic.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+    }
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -656,7 +680,7 @@ fun SettingSwitchCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
+                .clickable { toggle(!checked) }
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -667,7 +691,7 @@ fun SettingSwitchCard(
                 summary = summary,
                 modifier = Modifier.weight(1f),
             )
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(checked = checked, onCheckedChange = toggle)
         }
     }
 }

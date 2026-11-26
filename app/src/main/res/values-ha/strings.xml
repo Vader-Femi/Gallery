@@ -530,4 +530,6 @@
     <string name="settings_group_support">Tallafi</string>
     <string name="settings_support_title">Tallafa wa Gallery</string>
     <string name="settings_support_summary">Gallery kyauta ne. Idan kana son sa, za ka iya nuna soyayya. Wannan yana buɗe shafi a cikin burauzarka (manhajar kanta ba ta amfani da intanet).</string>
+    <string name="settings_expressive_haptics">Girgizar taɓawa</string>
+    <string name="settings_expressive_haptics_summary">Ƙananan girgiza yayin da kake zaɓa, ja ko kunna abubuwa. Kashe domin adana ɗan baturi.</string>
 </resources>

@@ -28,6 +28,7 @@ interface SettingsRepository {
     val albumSortOption: Flow<AlbumSortOption>
     val hiddenAlbums: Flow<Set<String>>
     val privateSharing: Flow<Boolean>
+    val expressiveHaptics: Flow<Boolean>
 
     suspend fun setThemeMode(mode: Int)
     suspend fun setAutoplayVideos(enabled: Boolean)
@@ -48,6 +49,7 @@ interface SettingsRepository {
     suspend fun setAlbumSortOption(option: AlbumSortOption)
     suspend fun setHiddenAlbums(albums: Set<String>)
     suspend fun setPrivateSharing(enabled: Boolean)
+    suspend fun setExpressiveHaptics(enabled: Boolean)
 
     // For synchronous reads if absolutely necessary during init
     fun getThemeModeSync(): Int
@@ -58,6 +60,7 @@ interface SettingsRepository {
     fun getClipNormalizationSync(): ClipNormalization
     fun getPlayAudioInBackgroundSync(): Boolean
     fun getPrivateSharingSync(): Boolean
+    fun getExpressiveHapticsSync(): Boolean
 }
 
 enum class SemanticSearchStrictness {

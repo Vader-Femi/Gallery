@@ -46,6 +46,9 @@ class SettingsViewModel @Inject constructor(
     val privateSharing: StateFlow<Boolean> = settingsRepository.privateSharing
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val expressiveHaptics: StateFlow<Boolean> = settingsRepository.expressiveHaptics
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     val backgroundScan: StateFlow<Boolean> = settingsRepository.backgroundScan
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
@@ -107,6 +110,12 @@ class SettingsViewModel @Inject constructor(
     fun setPrivateSharing(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setPrivateSharing(enabled)
+        }
+    }
+
+    fun setExpressiveHaptics(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setExpressiveHaptics(enabled)
         }
     }
 

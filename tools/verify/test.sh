@@ -18,11 +18,11 @@ J="$APP/src/main/java/com/femi/gallery"
 T="$APP/src/test/java/com/femi/gallery"
 SOURCES=()
 while IFS= read -r f; do SOURCES+=("$f"); done < <(find "$J/domain" -name '*.kt' -not -path '*/domain/repository/*' -not -path '*/domain/usecase/*')
-for f in "$J"/presentation/stories/StoryTitles.kt "$J"/presentation/viewer/MediaStripMath.kt "$J"/presentation/viewer/ViewerDragMath.kt "$J"/presentation/viewer/DetailsFormat.kt "$J"/core/perf/FrameStats.kt "$J"/domain/repository/EditRepository.kt "$J"/domain/usecase/EditUseCases.kt "$J"/data/db/Rows.kt "$J"/data/db/Daos.kt; do
+for f in "$J"/presentation/stories/StoryTitles.kt "$J"/presentation/viewer/MediaStripMath.kt "$J"/presentation/viewer/ViewerDragMath.kt "$J"/presentation/viewer/DetailsFormat.kt "$J"/core/perf/FrameStats.kt "$J"/core/haptics/HapticThrottle.kt "$J"/domain/repository/EditRepository.kt "$J"/domain/usecase/EditUseCases.kt "$J"/data/db/Rows.kt "$J"/data/db/Daos.kt; do
     [ -f "$f" ] && SOURCES+=("$f")
 done
 TESTS=()
-for dir in domain presentation/stories presentation/viewer core/perf; do
+for dir in domain presentation/stories presentation/viewer core/perf core/haptics; do
     [ -d "$T/$dir" ] && while IFS= read -r f; do TESTS+=("$f"); done < <(find "$T/$dir" -name '*.kt')
 done
 
