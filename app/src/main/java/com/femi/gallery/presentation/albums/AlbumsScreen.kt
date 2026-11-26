@@ -30,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -75,6 +74,7 @@ import com.femi.gallery.presentation.common.ViewedMedia
 import com.femi.gallery.presentation.common.pinchToChangeColumns
 import com.femi.gallery.presentation.selection.NameDialog
 import com.femi.gallery.presentation.selection.SelectionHost
+import com.femi.gallery.presentation.common.ExpressiveScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,7 +185,7 @@ fun AlbumsScreen(
                     .fillMaxHeight(),
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                Scaffold(
+                ExpressiveScaffold(
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -298,7 +298,7 @@ fun AlbumsScreen(
             }
         }
     } else {
-        Scaffold(
+        ExpressiveScaffold(
             modifier = modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

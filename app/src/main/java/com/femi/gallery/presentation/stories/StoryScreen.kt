@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,6 +61,7 @@ import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
+import com.femi.gallery.presentation.common.ExpressiveScaffold
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -108,7 +108,7 @@ fun StoryScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Scaffold(
+        ExpressiveScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

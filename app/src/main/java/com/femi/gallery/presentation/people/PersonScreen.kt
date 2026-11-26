@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +62,7 @@ import coil3.compose.AsyncImage
 import com.femi.gallery.R
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.selection.NameDialog
+import com.femi.gallery.presentation.common.ExpressiveScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +137,7 @@ fun PersonScreen(
         )
     }
 
-    Scaffold(
+    ExpressiveScaffold(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),

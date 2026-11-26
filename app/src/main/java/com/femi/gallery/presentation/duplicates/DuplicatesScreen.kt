@@ -36,7 +36,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +65,7 @@ import com.femi.gallery.domain.model.MediaItem
 import com.femi.gallery.presentation.common.EmptyState
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.selection.WriteRequestHandler
+import com.femi.gallery.presentation.common.ExpressiveScaffold
 
 private val ThumbnailSize = 104.dp
 private const val ThumbnailPixels = 256
@@ -165,7 +165,7 @@ private fun GroupsScreen(
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    Scaffold(
+    ExpressiveScaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             HugeTopAppBar(
