@@ -648,6 +648,7 @@ fun SettingCardHeader(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.padding(vertical = 3.dp))
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodyMedium,
