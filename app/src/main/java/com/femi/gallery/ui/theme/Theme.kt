@@ -76,13 +76,16 @@ private val DarkColorScheme = darkColorScheme(
     outlineVariant = OutlineVariantDark,
 )
 
-/** Rounder than the defaults (4, 8, 12, 16, 28 dp): cards, sheets and dialogs are soft and playful. */
+/**
+ * A step rounder than the defaults (4, 8, 12, 16, 28 dp) for the small and medium corners; the extra large one stays at
+ * 28 dp, which is what dialogs, sheets and the menu tiles were made for (40 made the tiles almost round).
+ */
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(40.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

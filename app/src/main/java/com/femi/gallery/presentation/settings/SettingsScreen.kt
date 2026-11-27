@@ -54,6 +54,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -92,7 +93,6 @@ import com.femi.gallery.R
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.presentation.common.HugeTopAppBar
-import com.femi.gallery.presentation.common.ExpressiveScaffold
 
 private data class LanguageOption(
     val tag: String,
@@ -221,7 +221,7 @@ fun SettingsScreen(
         )
     }
 
-    ExpressiveScaffold(
+    Scaffold(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),

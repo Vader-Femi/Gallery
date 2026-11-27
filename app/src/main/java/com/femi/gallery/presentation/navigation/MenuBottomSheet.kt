@@ -248,7 +248,8 @@ private fun ExpressiveMenuCard(
                 .fillMaxSize()
                 .padding(12.dp),
             verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start,
+            // Centred: on a tile this narrow, content on the left edge looks pushed off to the side.
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Surface(
                 shape = CircleShape,

@@ -40,10 +40,9 @@ fun HugeTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
-        // Clear at the top, so the backdrop shows through; a tonal fill once content scrolls under it. The clear colour is
-        // the tonal one with no opacity, so the fade between them keeps its hue.
-        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0f),
-        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // A tonal band over the flat list (the way Docs does it), one tone higher once content scrolls under it.
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ),
 ) {
     LargeTopAppBar(
