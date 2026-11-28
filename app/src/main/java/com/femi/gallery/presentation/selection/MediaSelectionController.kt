@@ -2,7 +2,10 @@ package com.femi.gallery.presentation.selection
 
 import com.femi.gallery.domain.model.Album
 import com.femi.gallery.domain.model.AlbumPaths
+import com.femi.gallery.domain.model.MediaDetails
 import com.femi.gallery.domain.model.MediaRef
+import com.femi.gallery.domain.model.SelectionDetails
+import com.femi.gallery.domain.model.SelectionSummary
 import com.femi.gallery.domain.model.SpecialAlbums
 import com.femi.gallery.domain.model.WriteLimits
 import com.femi.gallery.domain.model.WriteRequest
@@ -10,6 +13,9 @@ import com.femi.gallery.domain.search.SearchCriteria
 import com.femi.gallery.domain.usecase.CopyMediaUseCase
 import com.femi.gallery.domain.usecase.DeleteLockedUseCase
 import com.femi.gallery.domain.usecase.GetAllMediaRefsUseCase
+import com.femi.gallery.domain.usecase.GetMediaDetailsUseCase
+import com.femi.gallery.domain.usecase.GetMediaItemsByIdsUseCase
+import com.femi.gallery.domain.usecase.GetPhotoTextUseCase
 import com.femi.gallery.domain.usecase.LockMediaUseCase
 import com.femi.gallery.domain.usecase.MoveMediaUseCase
 import com.femi.gallery.domain.usecase.RequestDeleteUseCase
@@ -19,6 +25,7 @@ import com.femi.gallery.domain.usecase.RequestWriteAccessUseCase
 import com.femi.gallery.domain.usecase.UnlockMediaUseCase
 import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +90,9 @@ class MediaSelectionController(
     private val requestWriteAccess: RequestWriteAccessUseCase,
     private val moveMedia: MoveMediaUseCase,
     private val copyMedia: CopyMediaUseCase,
+    private val getItemsByIds: GetMediaItemsByIdsUseCase,
+    private val getMediaDetails: GetMediaDetailsUseCase,
+    private val getPhotoText: GetPhotoTextUseCase,
     /** The active search, so "Select all" only selects matching items. */
     private val currentSearch: () -> SearchCriteria? = { null },
 ) {
@@ -96,6 +106,10 @@ class MediaSelectionController(
 
     /** Set while the user is choosing a destination album for a move or copy. */
     val picker: StateFlow<AlbumPickerRequest?> = _picker.asStateFlow()
+
+    private val _details = MutableStateFlow<SelectionDetails?>(null)
+    val details: StateFlow<SelectionDetails?> = _details.asStateFlow()
+    private var detailsJob: Job? = null
 
     fun begin(ref: MediaRef) = selection.begin(ref)
 
@@ -114,7 +128,38 @@ class MediaSelectionController(
     /** Removes all items whose ids are in [ids] from the selection. */
     fun removeAll(ids: Set<Long>) = selection.removeAll(ids)
 
-    fun clear() = selection.clear()
+    fun clear() {
+        hideDetails()
+        selection.clear()
+    }
+
+    fun showSelectedDetails() {
+        val ids = state.value.ids.toList()
+        if (ids.isEmpty()) return
+        detailsJob?.cancel()
+        detailsJob = scope.launch {
+            val items = getItemsByIds(ids, bucketId)
+            if (items.isEmpty()) {
+                _details.value = null
+                return@launch
+            }
+            if (items.size == 1) {
+                val item = items.first()
+                _details.value = SelectionDetails.Single(MediaDetails(item))
+                val base = getMediaDetails(item)
+                val text = if (bucketId == SpecialAlbums.LOCKED) null else getPhotoText(item.id)
+                _details.value = SelectionDetails.Single(base.copy(detectedText = text))
+            } else {
+                val summary = SelectionSummary.from(items) ?: return@launch
+                _details.value = SelectionDetails.Multiple(summary)
+            }
+        }
+    }
+
+    fun hideDetails() {
+        detailsJob?.cancel()
+        _details.value = null
+    }
 
     fun selectAll() {
         scope.launch { selection.selectAll(getAllRefs(bucketId, currentSearch())) }
@@ -330,6 +375,9 @@ class MediaSelectionControllerFactory @Inject constructor(
     private val requestWriteAccess: RequestWriteAccessUseCase,
     private val moveMedia: MoveMediaUseCase,
     private val copyMedia: CopyMediaUseCase,
+    private val getItemsByIds: GetMediaItemsByIdsUseCase,
+    private val getMediaDetails: GetMediaDetailsUseCase,
+    private val getPhotoText: GetPhotoTextUseCase,
 ) {
     fun create(
         scope: CoroutineScope,
@@ -348,6 +396,9 @@ class MediaSelectionControllerFactory @Inject constructor(
         requestWriteAccess = requestWriteAccess,
         moveMedia = moveMedia,
         copyMedia = copyMedia,
+        getItemsByIds = getItemsByIds,
+        getMediaDetails = getMediaDetails,
+        getPhotoText = getPhotoText,
         currentSearch = currentSearch,
     )
 }

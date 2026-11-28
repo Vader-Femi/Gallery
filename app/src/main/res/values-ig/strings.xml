@@ -306,6 +306,18 @@
     <string name="details_camera">Igwefoto</string>
     <string name="details_settings">Ntọala</string>
     <string name="details_location">Ebe</string>
+    <string name="details_items">Ihe</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Nchekwa</string>
+    <string name="details_more_folders">+%d ndị ọzọ</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">foto %d</item>
+        <item quantity="other">foto %d</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">vidiyo %d</item>
+        <item quantity="other">vidiyo %d</item>
+    </plurals>
 
     <string name="permission_title">Kwe ka ịnweta foto na vidiyo gị</string>
     <string name="permission_body">Gallery chọrọ ikike ịgụ foto na vidiyo dị na ngwaọrụ gị ka o wee nwee ike igosi ha. Ọ dịghị ihe ahapụghị ekwentị gị.</string>

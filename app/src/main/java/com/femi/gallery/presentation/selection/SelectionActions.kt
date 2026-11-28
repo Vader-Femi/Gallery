@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -37,6 +38,7 @@ fun libraryActions(
     val favoriteLabel = stringResource(R.string.action_favorite)
     val unfavoriteLabel = stringResource(R.string.action_unfavorite)
     val deleteLabel = stringResource(R.string.action_delete)
+    val infoLabel = stringResource(R.string.viewer_info)
 
     return remember(allFavorite, context, controller) {
         listOf(
@@ -49,6 +51,7 @@ fun libraryActions(
                 onClick = controller::toggleFavoriteSelected,
             ),
             SelectionAction(Icons.Outlined.Delete, deleteLabel, controller::trashSelected),
+            SelectionAction(Icons.Outlined.Info, infoLabel, controller::showSelectedDetails),
         )
     }
 }
@@ -88,10 +91,12 @@ fun lockWithScreenLockCheck(context: Context, lock: () -> Unit) {
 fun recycleBinActions(controller: MediaSelectionController): List<SelectionAction> {
     val restoreLabel = stringResource(R.string.action_restore)
     val deleteForeverLabel = stringResource(R.string.action_delete_forever)
+    val infoLabel = stringResource(R.string.viewer_info)
     return remember(controller) {
         listOf(
             SelectionAction(Icons.Outlined.RestoreFromTrash, restoreLabel, controller::restoreSelected),
             SelectionAction(Icons.Outlined.DeleteForever, deleteForeverLabel, controller::deleteForeverSelected),
+            SelectionAction(Icons.Outlined.Info, infoLabel, controller::showSelectedDetails),
         )
     }
 }
@@ -101,10 +106,12 @@ fun recycleBinActions(controller: MediaSelectionController): List<SelectionActio
 fun lockedActions(controller: MediaSelectionController): List<SelectionAction> {
     val unlockLabel = stringResource(R.string.action_unlock)
     val deleteLabel = stringResource(R.string.action_delete)
+    val infoLabel = stringResource(R.string.viewer_info)
     return remember(controller) {
         listOf(
             SelectionAction(Icons.Outlined.LockOpen, unlockLabel, controller::unlockSelected),
             SelectionAction(Icons.Outlined.Delete, deleteLabel, controller::deleteLockedSelected),
+            SelectionAction(Icons.Outlined.Info, infoLabel, controller::showSelectedDetails),
         )
     }
 }

@@ -134,6 +134,17 @@ class MediaRepositoryImpl @Inject constructor(
 
     override suspend fun getDetails(item: MediaItem): MediaDetails = exifReader.read(item)
 
+    override suspend fun getItemsByIds(ids: List<Long>, bucketId: Long?): List<MediaItem> {
+        if (ids.isEmpty()) return emptyList()
+        if (bucketId == SpecialAlbums.LOCKED) {
+            val idSet = ids.toSet()
+            return lockedStore.list().filter { it.id in idSet }
+        }
+        return ids.distinct().chunked(ID_BATCH_SIZE).flatMap { chunk ->
+            dataSource.loadByIds(chunk.toLongArray(), bucketId = bucketId)
+        }
+    }
+
     override suspend fun getAlbumName(bucketId: Long): String = dataSource.loadAlbumName(bucketId)
 
     override suspend fun getAllRefs(bucketId: Long?, search: SearchCriteria?): List<MediaRef> =
@@ -400,5 +411,6 @@ class MediaRepositoryImpl @Inject constructor(
         const val CHANGE_DEBOUNCE_MS = 300L
         const val MAX_STORIES = 300
         const val COVER_BATCH_SIZE = 300
+        const val ID_BATCH_SIZE = 500
     }
 }

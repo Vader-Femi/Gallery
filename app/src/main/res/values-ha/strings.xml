@@ -306,6 +306,18 @@
     <string name="details_camera">Kyamara</string>
     <string name="details_settings">Saituna</string>
     <string name="details_location">Wuri</string>
+    <string name="details_items">Abubuwa</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Kundaye</string>
+    <string name="details_more_folders">+%d ƙari</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">hoto %d</item>
+        <item quantity="other">hotuna %d</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">bidiyo %d</item>
+        <item quantity="other">bidiyoyi %d</item>
+    </plurals>
 
     <string name="permission_title">Bada izinin shiga hotunanka da bidiyoyinka</string>
     <string name="permission_body">Gallery na buƙatar izinin karanta hotuna da bidiyo a kan na\'urarka domin ta nuna su. Babu abin da ke barin wayarka.</string>

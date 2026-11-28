@@ -306,6 +306,18 @@
     <string name="details_camera">Kámẹ́rà</string>
     <string name="details_settings">Ètò</string>
     <string name="details_location">Ibi</string>
+    <string name="details_items">Àwọn ohun</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Àwọn fódà</string>
+    <string name="details_more_folders">+%d síi</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">fọ́tò %d</item>
+        <item quantity="other">fọ́tò %d</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">fídíò %d</item>
+        <item quantity="other">fídíò %d</item>
+    </plurals>
 
     <string name="permission_title">Gbà láyè láti wọ àwọn fọ́tò àti fídíò rẹ</string>
     <string name="permission_body">Gallery nílò àṣẹ láti ka àwọn fọ́tò àti fídíò lórí ẹ̀rọ rẹ kí ó lè fi hàn wọ́n. Kò sí ohun tó ń kúrò lórí fóònù rẹ.</string>

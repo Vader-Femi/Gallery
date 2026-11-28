@@ -40,11 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
 import com.femi.gallery.domain.model.MediaDetails
+import com.femi.gallery.domain.model.SelectionSummary
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -216,6 +218,78 @@ fun DetailsContent(
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MultiDetailsSheet(
+    summary: SelectionSummary,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        MultiDetailsContent(
+            summary = summary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+fun MultiDetailsContent(
+    summary: SelectionSummary,
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+) {
+    val context = LocalContext.current
+    val dateRange = remember(summary.earliestDateMillis, summary.latestDateMillis) {
+        formatDateRange(summary.earliestDateMillis, summary.latestDateMillis)
+    }
+    val itemsText = when {
+        summary.photoCount > 0 && summary.videoCount > 0 -> {
+            val photos = pluralStringResource(R.plurals.details_photos_count, summary.photoCount, summary.photoCount)
+            val videos = pluralStringResource(R.plurals.details_videos_count, summary.videoCount, summary.videoCount)
+            stringResource(R.string.details_items_mixed, summary.totalCount, photos, videos)
+        }
+        summary.photoCount > 0 -> pluralStringResource(R.plurals.details_photos_count, summary.photoCount, summary.photoCount)
+        summary.videoCount > 0 -> pluralStringResource(R.plurals.details_videos_count, summary.videoCount, summary.videoCount)
+        else -> pluralStringResource(R.plurals.album_item_count, summary.totalCount, summary.totalCount)
+    }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(scrollState)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.details_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        DetailRow(stringResource(R.string.details_items), itemsText)
+        DetailRow(stringResource(R.string.details_taken), dateRange)
+        DetailRow(stringResource(R.string.details_size), Formatter.formatShortFileSize(context, summary.totalSizeBytes))
+        if (summary.totalVideoDurationMillis > 0L) {
+            DetailRow(stringResource(R.string.details_duration), formatDuration(summary.totalVideoDurationMillis))
+        }
+        if (summary.folders.isNotEmpty()) {
+            val maxShown = 5
+            val displayed = summary.folders.take(maxShown)
+            val remaining = summary.folders.size - displayed.size
+            val folderText = if (remaining > 0) {
+                displayed.joinToString("\n") + "\n" + stringResource(R.string.details_more_folders, remaining)
+            } else {
+                displayed.joinToString("\n")
+            }
+            DetailRow(
+                label = stringResource(if (summary.folders.size == 1) R.string.details_folder else R.string.details_folders),
+                value = folderText,
+            )
         }
         Spacer(Modifier.height(24.dp))
     }

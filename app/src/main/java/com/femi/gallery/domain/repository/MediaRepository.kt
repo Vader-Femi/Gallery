@@ -48,6 +48,9 @@ interface MediaRepository {
     /** EXIF and file details for the info panel. Never throws; missing data is simply null. */
     suspend fun getDetails(item: MediaItem): MediaDetails
 
+    /** Full metadata for the items with [ids], skipping any that no longer exist. */
+    suspend fun getItemsByIds(ids: List<Long>, bucketId: Long? = null): List<MediaItem>
+
     /** Per-day sections of the media list, recomputed when MediaStore changes. */
     fun observeTimeline(bucketId: Long? = null, search: SearchCriteria? = null): Flow<List<TimelineSection>>
 

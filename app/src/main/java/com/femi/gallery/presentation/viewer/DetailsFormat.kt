@@ -1,5 +1,9 @@
 package com.femi.gallery.presentation.viewer
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -50,3 +54,21 @@ fun formatFps(fps: Double): String =
     } else {
         String.format(Locale.US, "%.1f fps", fps)
     }
+
+fun formatDateRange(
+    earliestMillis: Long,
+    latestMillis: Long,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+): String {
+    val startInstant = Instant.ofEpochMilli(minOf(earliestMillis, latestMillis)).atZone(zoneId)
+    val endInstant = Instant.ofEpochMilli(maxOf(earliestMillis, latestMillis)).atZone(zoneId)
+    val startDate = startInstant.toLocalDate()
+    val endDate = endInstant.toLocalDate()
+    val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    return if (startDate == endDate) {
+        formatter.format(startDate)
+    } else {
+        "${formatter.format(startDate)} – ${formatter.format(endDate)}"
+    }
+}
