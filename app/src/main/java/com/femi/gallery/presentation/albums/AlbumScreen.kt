@@ -96,6 +96,7 @@ private fun AlbumContent(
     val zoom by viewModel.timeline.zoom.collectAsStateWithLifecycle()
     val title by viewModel.title.collectAsStateWithLifecycle()
     val selectionState by viewModel.selection.state.collectAsStateWithLifecycle()
+    val isWriteBusy by viewModel.selection.isBusy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var dragBaseSelection by remember { mutableStateOf<Map<Long, MediaRef>>(emptyMap()) }
@@ -134,7 +135,10 @@ private fun AlbumContent(
                                 }
                             }
                             if (viewModel.isRecycleBin && items.itemCount > 0) {
-                                TextButton(onClick = viewModel.selection::emptyBin) {
+                                TextButton(
+                                    onClick = viewModel.selection::emptyBin,
+                                    enabled = !isWriteBusy,
+                                ) {
                                     Text(stringResource(R.string.action_empty_bin))
                                 }
                             }

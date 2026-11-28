@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import com.femi.gallery.data.clip.SemanticSearch
 import com.femi.gallery.data.color.ColorIndexHolder
 import com.femi.gallery.data.label.LabelIndexHolder
@@ -21,6 +22,7 @@ import com.femi.gallery.di.IoDispatcher
 import com.femi.gallery.domain.mirror.MirrorQuery
 import com.femi.gallery.domain.model.Album
 import com.femi.gallery.domain.model.AlbumPaths
+import com.femi.gallery.domain.model.BuiltWriteRequest
 import com.femi.gallery.domain.model.MediaItem
 import com.femi.gallery.domain.model.MediaOrder
 import com.femi.gallery.domain.model.MediaStamps
@@ -30,6 +32,7 @@ import com.femi.gallery.domain.model.HiddenAlbums
 import com.femi.gallery.domain.model.HiddenAlbumsKey
 import com.femi.gallery.domain.model.SpecialAlbums
 import com.femi.gallery.domain.repository.SettingsRepository
+import com.femi.gallery.domain.model.WriteBatchBuilder
 import com.femi.gallery.domain.model.WriteLimits
 import com.femi.gallery.domain.model.MediaType
 import com.femi.gallery.domain.search.SearchCriteria
@@ -410,19 +413,16 @@ class MediaStoreDataSource @Inject constructor(
     }
 
     /**
-     * Each request is a system dialog ("Allow Gallery to move 12 items to trash?"). Very large
-     * selections are split because a single request has to fit in one binder transaction.
+     * Each request is a system dialog ("Allow Gallery to move 12 items to trash?"). Large
+     * selections are split and bisected on failure so binder limits or a single stale URI never
+     * block the rest of the batch.
      */
-    suspend fun createTrashRequests(uris: List<String>, trash: Boolean): List<IntentSender> = withContext(io) {
-        uris.chunked(WriteLimits.BATCH_SIZE).map { chunk ->
-            MediaStore.createTrashRequest(resolver, chunk.map(Uri::parse), trash).intentSender
-        }
+    suspend fun createTrashRequests(uris: List<String>, trash: Boolean): List<BuiltWriteRequest<IntentSender>> = withContext(io) {
+        buildRequests(uris) { chunk -> MediaStore.createTrashRequest(resolver, chunk, trash).intentSender }
     }
 
-    suspend fun createFavoriteRequests(uris: List<String>, favorite: Boolean): List<IntentSender> = withContext(io) {
-        uris.chunked(WriteLimits.BATCH_SIZE).map { chunk ->
-            MediaStore.createFavoriteRequest(resolver, chunk.map(Uri::parse), favorite).intentSender
-        }
+    suspend fun createFavoriteRequests(uris: List<String>, favorite: Boolean): List<BuiltWriteRequest<IntentSender>> = withContext(io) {
+        buildRequests(uris) { chunk -> MediaStore.createFavoriteRequest(resolver, chunk, favorite).intentSender }
     }
 
     /** Adds the conditions of [search] to a query; every condition must match. */
@@ -506,17 +506,25 @@ class MediaStoreDataSource @Inject constructor(
         }
     }
 
-    suspend fun createDeleteRequests(uris: List<String>): List<IntentSender> = withContext(io) {
-        uris.chunked(WriteLimits.BATCH_SIZE).map { chunk ->
-            MediaStore.createDeleteRequest(resolver, chunk.map(Uri::parse)).intentSender
-        }
+    suspend fun createDeleteRequests(uris: List<String>): List<BuiltWriteRequest<IntentSender>> = withContext(io) {
+        buildRequests(uris) { chunk -> MediaStore.createDeleteRequest(resolver, chunk).intentSender }
     }
 
-    suspend fun createWriteRequests(uris: List<String>): List<IntentSender> = withContext(io) {
-        uris.chunked(WriteLimits.BATCH_SIZE).map { chunk ->
-            MediaStore.createWriteRequest(resolver, chunk.map(Uri::parse)).intentSender
-        }
+    suspend fun createWriteRequests(uris: List<String>): List<BuiltWriteRequest<IntentSender>> = withContext(io) {
+        buildRequests(uris) { chunk -> MediaStore.createWriteRequest(resolver, chunk).intentSender }
     }
+
+    private fun buildRequests(
+        uris: List<String>,
+        create: (List<Uri>) -> IntentSender,
+    ): List<BuiltWriteRequest<IntentSender>> =
+        WriteBatchBuilder.build(
+            uris = uris,
+            batchSize = WriteLimits.BATCH_SIZE,
+            onSkip = { uri, error -> Log.w(TAG, "Skipping media URI in write request: $uri", error) },
+        ) { chunk ->
+            create(chunk.map(Uri::parse))
+        }
 
     /**
      * Moves each item by changing its folder. Only works for items the user approved through
@@ -694,6 +702,7 @@ class MediaStoreDataSource @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "MediaStoreDataSource"
         const val CAMERA_PATH = "DCIM/Camera/"
 
         val PROJECTION = arrayOf(

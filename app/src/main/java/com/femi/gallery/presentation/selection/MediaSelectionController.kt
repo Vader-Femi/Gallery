@@ -2,11 +2,14 @@ package com.femi.gallery.presentation.selection
 
 import com.femi.gallery.domain.model.Album
 import com.femi.gallery.domain.model.AlbumPaths
+import com.femi.gallery.domain.model.BuiltWriteRequest
+import com.femi.gallery.domain.model.LockedCopies
 import com.femi.gallery.domain.model.MediaDetails
 import com.femi.gallery.domain.model.MediaRef
 import com.femi.gallery.domain.model.SelectionDetails
 import com.femi.gallery.domain.model.SelectionSummary
 import com.femi.gallery.domain.model.SpecialAlbums
+import com.femi.gallery.domain.model.WriteChunkQueue
 import com.femi.gallery.domain.model.WriteLimits
 import com.femi.gallery.domain.model.WriteRequest
 import com.femi.gallery.domain.search.SearchCriteria
@@ -24,6 +27,7 @@ import com.femi.gallery.domain.usecase.RequestTrashUseCase
 import com.femi.gallery.domain.usecase.RequestWriteAccessUseCase
 import com.femi.gallery.domain.usecase.UnlockMediaUseCase
 import androidx.compose.runtime.Stable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -58,6 +62,55 @@ enum class PickerMode { Move, Copy }
 /** The items waiting for the user to pick a destination album. */
 class AlbumPickerRequest(val mode: PickerMode, val refs: List<MediaRef>)
 
+/** Final outcome of a stepped write batch, deciding the toast and whether selection should close. */
+class WriteOutcome(
+    val kind: WriteKind,
+    val itemCount: Int,
+    val showToast: Boolean,
+    val callOnSuccess: Boolean,
+)
+
+/**
+ * Drives a multi-chunk write operation one chunk at a time so huge selections (or emptying a
+ * massive recycle bin) show the first dialog immediately and recover cleanly from partial
+ * cancellations or Binder size errors.
+ */
+interface WriteStepper {
+    suspend fun next(): WriteRequest?
+    fun onApproved()
+    fun onLaunchFailed(): Boolean
+    suspend fun finish(cancelled: Boolean): WriteOutcome
+}
+
+private class ChunkedWriteStepper(
+    uris: List<String>,
+    private val buildRequests: suspend (List<String>) -> List<WriteRequest>,
+    private val onFinish: suspend (approvedUris: List<String>, cancelled: Boolean) -> WriteOutcome,
+) : WriteStepper {
+    private val queue = WriteChunkQueue(
+        uris = uris,
+        batchSize = WriteLimits.BATCH_SIZE,
+        buildChunkRequests = { chunk ->
+            buildRequests(chunk).map { req ->
+                BuiltWriteRequest(req.uris.ifEmpty { chunk }, req)
+            }
+        },
+    )
+    private var finished = false
+
+    override suspend fun next(): WriteRequest? = queue.next()?.request
+
+    override fun onApproved() = queue.markApproved()
+
+    override fun onLaunchFailed(): Boolean = queue.retrySmallerOnLaunchFailure()
+
+    override suspend fun finish(cancelled: Boolean): WriteOutcome {
+        if (finished) return WriteOutcome(WriteKind.Failed, 0, showToast = false, callOnSuccess = false)
+        finished = true
+        return onFinish(queue.approved(), cancelled)
+    }
+}
+
 /**
  * One user action: the system confirmation dialogs to show in order (possibly none, for work
  * that needs no confirmation) and what to do if the user declines one of them.
@@ -70,6 +123,8 @@ class WriteBatch(
     val onDeclined: ((requestIndex: Int) -> Unit)? = null,
     /** Called once every dialog was approved; used for work that must wait for the permission. */
     val onApproved: (() -> Unit)? = null,
+    /** Optional lazy stepper for chunked operations. */
+    val stepper: WriteStepper? = null,
 )
 
 /**
@@ -110,6 +165,10 @@ class MediaSelectionController(
     private val _details = MutableStateFlow<SelectionDetails?>(null)
     val details: StateFlow<SelectionDetails?> = _details.asStateFlow()
     private var detailsJob: Job? = null
+
+    private val _busy = MutableStateFlow(false)
+    /** True while a batch write/delete operation is preparing or awaiting user confirmation. */
+    val isBusy: StateFlow<Boolean> = _busy.asStateFlow()
 
     fun begin(ref: MediaRef) = selection.begin(ref)
 
@@ -204,23 +263,34 @@ class MediaSelectionController(
     /** Moves items into the folder; Android first asks permission to change files other apps created. */
     fun moveTo(refs: Collection<MediaRef>, relativePath: String) {
         if (refs.isEmpty()) return
-        scope.launch {
-            val uris = refs.map { it.uri }
-            val requests = requestWriteAccess(uris)
-            channel.send(
-                WriteBatch(
-                    kind = WriteKind.Move,
-                    itemCount = uris.size,
-                    requests = requests,
-                    onApproved = { scope.launch { reportMove(WriteKind.Moved, moveMedia(uris, relativePath)) } },
-                ),
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            sendSteppedWrite(
+                kind = WriteKind.Move,
+                uris = uris,
+                buildRequests = { requestWriteAccess(it) },
+                onComplete = { approved, cancelled ->
+                    when {
+                        approved.isNotEmpty() -> {
+                            val moved = moveMedia(approved, relativePath)
+                            if (moved > 0) WriteOutcome(WriteKind.Moved, moved, showToast = true, callOnSuccess = true)
+                            else WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
+                        }
+                        cancelled -> WriteOutcome(WriteKind.Move, 0, showToast = false, callOnSuccess = false)
+                        else -> WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
+                    }
+                },
             )
         }
     }
 
     fun copyTo(refs: Collection<MediaRef>, relativePath: String) {
         if (refs.isEmpty()) return
-        scope.launch { reportMove(WriteKind.Copied, copyMedia(refs.map { it.uri }, relativePath)) }
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            reportMove(WriteKind.Copied, copyMedia(uris, relativePath))
+            false
+        }
     }
 
     /**
@@ -235,17 +305,24 @@ class MediaSelectionController(
         }
         val newPath = AlbumPaths.renamed(album.relativePath, name)
         if (newPath == album.relativePath) return
-        scope.launch {
+        launchBusyWrite {
             val uris = getAllRefs(album.bucketId).map { it.uri }
-            if (uris.isEmpty()) return@launch
-            val requests = requestWriteAccess(uris)
-            channel.send(
-                WriteBatch(
-                    kind = WriteKind.Move,
-                    itemCount = uris.size,
-                    requests = requests,
-                    onApproved = { scope.launch { reportMove(WriteKind.Renamed, moveMedia(uris, newPath)) } },
-                ),
+            if (uris.isEmpty()) return@launchBusyWrite false
+            sendSteppedWrite(
+                kind = WriteKind.Move,
+                uris = uris,
+                buildRequests = { requestWriteAccess(it) },
+                onComplete = { approved, cancelled ->
+                    when {
+                        !cancelled && approved.isNotEmpty() -> {
+                            val moved = moveMedia(approved, newPath)
+                            if (moved > 0) WriteOutcome(WriteKind.Renamed, moved, showToast = true, callOnSuccess = true)
+                            else WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
+                        }
+                        cancelled -> WriteOutcome(WriteKind.Move, 0, showToast = false, callOnSuccess = false)
+                        else -> WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
+                    }
+                },
             )
         }
     }
@@ -256,78 +333,92 @@ class MediaSelectionController(
 
     fun trash(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
-        scope.launch {
-            val requests = requestTrash(refs.map { it.uri }, true)
-            channel.send(WriteBatch(WriteKind.Trash, refs.size, requests))
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            sendSteppedWrite(WriteKind.Trash, uris, buildRequests = { requestTrash(it, true) })
         }
     }
 
     /** Takes items out of the trash. */
     fun restore(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
-        scope.launch {
-            val requests = requestTrash(refs.map { it.uri }, false)
-            channel.send(WriteBatch(WriteKind.Restore, refs.size, requests))
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            sendSteppedWrite(WriteKind.Restore, uris, buildRequests = { requestTrash(it, false) })
         }
     }
 
     /** Permanently deletes items; cannot be undone. */
     fun deleteForever(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
-        scope.launch {
-            val requests = requestDelete(refs.map { it.uri })
-            channel.send(WriteBatch(WriteKind.DeleteForever, refs.size, requests))
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            sendSteppedWrite(WriteKind.DeleteForever, uris, buildRequests = { requestDelete(it) })
         }
     }
 
     /** Permanently deletes everything currently in the recycle bin. */
     fun emptyBin() {
-        scope.launch { deleteForever(getAllRefs(SpecialAlbums.TRASH)) }
+        launchBusyWrite {
+            val refs = getAllRefs(SpecialAlbums.TRASH)
+            if (refs.isEmpty()) return@launchBusyWrite false
+            sendSteppedWrite(WriteKind.DeleteForever, refs.map { it.uri }, buildRequests = { requestDelete(it) })
+        }
     }
 
     /**
      * Moves items into the Locked folder: copies them to private storage first, then asks the
-     * system to delete the originals. If the user declines, the copies that no longer have a
-     * deleted original are removed again.
+     * system to delete the originals. If the user declines or stops partway, only the copies whose
+     * originals were not deleted are removed again.
      */
     fun lock(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
-        scope.launch {
-            val prepared = lockMedia(refs.map { it.uri })
-            if (prepared.lockedIds.isEmpty()) {
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            val copies = lockMedia(uris)
+            if (copies.isEmpty()) {
                 channel.send(WriteBatch(WriteKind.Failed, refs.size, emptyList()))
-                return@launch
+                return@launchBusyWrite false
             }
-            val batch = WriteBatch(
+            sendSteppedWrite(
                 kind = WriteKind.Lock,
-                itemCount = prepared.lockedIds.size,
-                requests = prepared.requests,
-                onDeclined = { declinedIndex ->
-                    // Earlier dialogs were approved, so those originals are gone and their copies must stay.
-                    val orphanedCopies = prepared.lockedIds.drop(declinedIndex * WriteLimits.BATCH_SIZE)
-                    scope.launch { deleteLockedMedia(orphanedCopies) }
+                uris = copies.map { it.originalUri },
+                buildRequests = { requestDelete(it) },
+                onComplete = { approved, cancelled ->
+                    val orphanedCopies = LockedCopies.orphanedIds(copies, approved)
+                    if (orphanedCopies.isNotEmpty()) {
+                        deleteLockedMedia(orphanedCopies)
+                    }
+                    when {
+                        approved.isNotEmpty() -> WriteOutcome(WriteKind.Lock, approved.size, showToast = true, callOnSuccess = true)
+                        cancelled -> WriteOutcome(WriteKind.Lock, 0, showToast = false, callOnSuccess = false)
+                        else -> WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
+                    }
                 },
             )
-            channel.send(batch)
         }
     }
 
     /** Moves items from the Locked folder back into the gallery. */
     fun unlock(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
-        scope.launch {
-            val restored = unlockMedia(refs.map { it.id })
+        val ids = refs.map { it.id }
+        launchBusyWrite {
+            val restored = unlockMedia(ids)
             val kind = if (restored > 0) WriteKind.Unlock else WriteKind.Failed
             channel.send(WriteBatch(kind, restored, emptyList()))
+            false
         }
     }
 
     /** Permanently deletes items from the Locked folder. */
     fun deleteLocked(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
-        scope.launch {
-            deleteLockedMedia(refs.map { it.id })
-            channel.send(WriteBatch(WriteKind.DeleteLocked, refs.size, emptyList()))
+        val ids = refs.map { it.id }
+        launchBusyWrite {
+            deleteLockedMedia(ids)
+            channel.send(WriteBatch(WriteKind.DeleteLocked, ids.size, emptyList()))
+            false
         }
     }
 
@@ -335,31 +426,94 @@ class MediaSelectionController(
     fun toggleFavorite(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val makeFavorite = refs.any { !it.isFavorite }
-        scope.launch {
-            val requests = requestFavorite(refs.map { it.uri }, makeFavorite)
-            val kind = if (makeFavorite) WriteKind.Favorite else WriteKind.Unfavorite
-            channel.send(WriteBatch(kind, refs.size, requests))
+        val kind = if (makeFavorite) WriteKind.Favorite else WriteKind.Unfavorite
+        val uris = refs.map { it.uri }
+        launchBusyWrite {
+            sendSteppedWrite(kind, uris, buildRequests = { requestFavorite(it, makeFavorite) })
         }
     }
 
     /** Requests system write permission for [uris], then runs [onApproved] or [onDeclined]. */
     fun requestWrite(uris: List<String>, onApproved: () -> Unit, onDeclined: (() -> Unit)? = null) {
+        if (uris.isEmpty()) {
+            onApproved()
+            return
+        }
         scope.launch {
-            val requests = requestWriteAccess(uris)
-            if (requests.isEmpty()) {
-                onApproved()
-            } else {
-                channel.send(
-                    WriteBatch(
-                        kind = WriteKind.Move,
-                        itemCount = uris.size,
-                        requests = requests,
-                        onApproved = onApproved,
-                        onDeclined = { onDeclined?.invoke() },
-                    ),
-                )
+            try {
+                val requests = requestWriteAccess(uris)
+                if (requests.isEmpty()) {
+                    onDeclined?.invoke()
+                    channel.send(WriteBatch(WriteKind.Failed, uris.size, emptyList()))
+                } else {
+                    channel.send(
+                        WriteBatch(
+                            kind = WriteKind.Move,
+                            itemCount = uris.size,
+                            requests = requests,
+                            onApproved = onApproved,
+                            onDeclined = { onDeclined?.invoke() },
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onDeclined?.invoke()
+                channel.send(WriteBatch(WriteKind.Failed, uris.size, emptyList()))
             }
         }
+    }
+
+    private fun launchBusyWrite(block: suspend () -> Boolean) {
+        if (_busy.value) return
+        _busy.value = true
+        scope.launch {
+            var handedOff = false
+            try {
+                handedOff = block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                channel.send(WriteBatch(WriteKind.Failed, 0, emptyList()))
+            } finally {
+                if (!handedOff) _busy.value = false
+            }
+        }
+    }
+
+    private suspend fun sendSteppedWrite(
+        kind: WriteKind,
+        uris: List<String>,
+        buildRequests: suspend (List<String>) -> List<WriteRequest>,
+        onComplete: suspend (approvedUris: List<String>, cancelled: Boolean) -> WriteOutcome = { approved, cancelled ->
+            when {
+                approved.isNotEmpty() -> WriteOutcome(kind, approved.size, showToast = true, callOnSuccess = true)
+                cancelled -> WriteOutcome(kind, 0, showToast = false, callOnSuccess = false)
+                else -> WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
+            }
+        },
+    ): Boolean {
+        val stepper = ChunkedWriteStepper(
+            uris = uris,
+            buildRequests = buildRequests,
+            onFinish = { approved, cancelled ->
+                try {
+                    onComplete(approved, cancelled)
+                } finally {
+                    _busy.value = false
+                }
+            },
+        )
+        channel.send(
+            WriteBatch(
+                kind = kind,
+                itemCount = uris.size,
+                requests = emptyList(),
+                stepper = stepper,
+            ),
+        )
+        return true
     }
 }
 

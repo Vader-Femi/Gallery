@@ -15,12 +15,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.femi.gallery.R
+import com.femi.gallery.domain.model.WriteRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 /**
  * Shows the system confirmation dialogs for every [WriteBatch] emitted by [batches], one after
- * another. [onSuccess] runs once all dialogs of a batch were approved (or there were none to
- * show), e.g. to leave selection mode.
+ * another. [onSuccess] runs once the batch completes (all dialogs approved, partial progress made
+ * before stopping, or none needed), e.g. to leave selection mode.
  */
 @Composable
 fun WriteRequestHandler(
@@ -29,65 +34,149 @@ fun WriteRequestHandler(
 ) {
     val context = LocalContext.current
     val latestOnSuccess by rememberUpdatedState(onSuccess)
-
-    // The batch being confirmed and the index of the dialog currently on screen.
-    var inFlight by remember { mutableStateOf<Pair<WriteBatch, Int>?>(null) }
+    var pendingResult by remember { mutableStateOf<CompletableDeferred<Int>?>(null) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val (batch, index) = inFlight ?: return@rememberLauncherForActivityResult
-        when {
-            result.resultCode != Activity.RESULT_OK -> {
-                inFlight = null // user declined: stop
-                batch.onDeclined?.invoke(index)
-            }
-            index + 1 < batch.requests.size -> inFlight = batch to index + 1
-            else -> {
-                inFlight = null
-                val afterApproval = batch.onApproved
-                if (afterApproval != null) {
-                    // The real work (and its result message) comes next.
-                    afterApproval()
-                } else {
-                    Toast.makeText(context, successMessage(context, batch), Toast.LENGTH_SHORT).show()
-                    latestOnSuccess()
-                }
-            }
+        pendingResult?.complete(result.resultCode)
+        pendingResult = null
+    }
+
+    suspend fun launchAndAwait(request: WriteRequest): Int {
+        val deferred = CompletableDeferred<Int>()
+        pendingResult = deferred
+        return try {
+            launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            deferred.await()
+        } finally {
+            if (pendingResult === deferred) pendingResult = null
         }
     }
 
     LaunchedEffect(batches) {
         batches.collect { batch ->
-            when {
-                batch.kind == WriteKind.Failed ->
-                    Toast.makeText(context, successMessage(context, batch), Toast.LENGTH_SHORT).show()
-                // Work that needed no confirmation dialog is already done.
-                batch.requests.isEmpty() -> {
-                    Toast.makeText(context, successMessage(context, batch), Toast.LENGTH_SHORT).show()
-                    latestOnSuccess()
-                }
-                else -> inFlight = batch to 0
+            val stepper = batch.stepper
+            if (stepper != null) {
+                runSteppedBatch(
+                    context = context,
+                    stepper = stepper,
+                    launch = ::launchAndAwait,
+                    onSuccess = latestOnSuccess,
+                )
+            } else {
+                runStaticBatch(
+                    context = context,
+                    batch = batch,
+                    launch = ::launchAndAwait,
+                    onSuccess = latestOnSuccess,
+                )
             }
         }
     }
+}
 
-    LaunchedEffect(inFlight) {
-        val (batch, index) = inFlight ?: return@LaunchedEffect
-        launcher.launch(IntentSenderRequest.Builder(batch.requests[index].intentSender).build())
+private suspend fun runSteppedBatch(
+    context: Context,
+    stepper: WriteStepper,
+    launch: suspend (WriteRequest) -> Int,
+    onSuccess: () -> Unit,
+) {
+    var cancelled = false
+    var completed = false
+    try {
+        while (true) {
+            val request = stepper.next() ?: break
+            val resultCode = try {
+                launch(request)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (stepper.onLaunchFailed()) continue else break
+            }
+            if (resultCode == Activity.RESULT_OK) {
+                stepper.onApproved()
+            } else {
+                cancelled = true
+                break
+            }
+        }
+        val outcome = stepper.finish(cancelled = cancelled)
+        completed = true
+        if (outcome.showToast) {
+            Toast.makeText(
+                context,
+                successMessage(context, outcome.kind, outcome.itemCount),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+        if (outcome.callOnSuccess) {
+            onSuccess()
+        }
+    } finally {
+        if (!completed) {
+            withContext(NonCancellable) {
+                stepper.finish(cancelled = true)
+            }
+        }
     }
 }
 
-private fun successMessage(context: Context, batch: WriteBatch): String = when (batch.kind) {
-    WriteKind.Trash -> context.resources.getQuantityString(R.plurals.toast_trashed, batch.itemCount, batch.itemCount)
+private suspend fun runStaticBatch(
+    context: Context,
+    batch: WriteBatch,
+    launch: suspend (WriteRequest) -> Int,
+    onSuccess: () -> Unit,
+) {
+    when {
+        batch.kind == WriteKind.Failed ->
+            Toast.makeText(context, successMessage(context, batch.kind, batch.itemCount), Toast.LENGTH_SHORT).show()
+        // Work that needed no confirmation dialog is already done.
+        batch.requests.isEmpty() -> {
+            Toast.makeText(context, successMessage(context, batch.kind, batch.itemCount), Toast.LENGTH_SHORT).show()
+            onSuccess()
+        }
+        else -> {
+            var declinedAt: Int? = null
+            for (index in batch.requests.indices) {
+                val resultCode = try {
+                    launch(batch.requests[index])
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Activity.RESULT_CANCELED
+                }
+                if (resultCode != Activity.RESULT_OK) {
+                    declinedAt = index
+                    break
+                }
+            }
+            if (declinedAt != null) {
+                batch.onDeclined?.invoke(declinedAt)
+            } else {
+                val afterApproval = batch.onApproved
+                if (afterApproval != null) {
+                    // The real work (and its result message) comes next.
+                    afterApproval()
+                } else {
+                    Toast.makeText(context, successMessage(context, batch.kind, batch.itemCount), Toast.LENGTH_SHORT).show()
+                    onSuccess()
+                }
+            }
+        }
+    }
+}
+
+private fun successMessage(context: Context, kind: WriteKind, itemCount: Int): String = when (kind) {
+    WriteKind.Trash -> context.resources.getQuantityString(R.plurals.toast_trashed, itemCount, itemCount)
     WriteKind.Favorite -> context.getString(R.string.toast_favorited)
     WriteKind.Unfavorite -> context.getString(R.string.toast_unfavorited)
-    WriteKind.Restore -> context.resources.getQuantityString(R.plurals.toast_restored, batch.itemCount, batch.itemCount)
-    WriteKind.DeleteForever -> context.resources.getQuantityString(R.plurals.toast_deleted_forever, batch.itemCount, batch.itemCount)
-    WriteKind.Lock -> context.resources.getQuantityString(R.plurals.toast_locked, batch.itemCount, batch.itemCount)
-    WriteKind.Unlock -> context.resources.getQuantityString(R.plurals.toast_unlocked, batch.itemCount, batch.itemCount)
-    WriteKind.DeleteLocked -> context.resources.getQuantityString(R.plurals.toast_deleted_locked, batch.itemCount, batch.itemCount)
+    WriteKind.Restore -> context.resources.getQuantityString(R.plurals.toast_restored, itemCount, itemCount)
+    WriteKind.DeleteForever -> context.resources.getQuantityString(R.plurals.toast_deleted_forever, itemCount, itemCount)
+    WriteKind.Lock -> context.resources.getQuantityString(R.plurals.toast_locked, itemCount, itemCount)
+    WriteKind.Unlock -> context.resources.getQuantityString(R.plurals.toast_unlocked, itemCount, itemCount)
+    WriteKind.DeleteLocked -> context.resources.getQuantityString(R.plurals.toast_deleted_locked, itemCount, itemCount)
     WriteKind.Move -> ""
-    WriteKind.Moved -> context.resources.getQuantityString(R.plurals.toast_moved, batch.itemCount, batch.itemCount)
-    WriteKind.Copied -> context.resources.getQuantityString(R.plurals.toast_copied, batch.itemCount, batch.itemCount)
+    WriteKind.Moved -> context.resources.getQuantityString(R.plurals.toast_moved, itemCount, itemCount)
+    WriteKind.Copied -> context.resources.getQuantityString(R.plurals.toast_copied, itemCount, itemCount)
     WriteKind.Renamed -> context.getString(R.string.toast_album_renamed)
     WriteKind.Failed -> context.getString(R.string.toast_failed)
 }

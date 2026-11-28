@@ -155,7 +155,7 @@ class MediaRepositoryImpl @Inject constructor(
         }
 
     override suspend fun createWriteRequests(uris: List<String>): List<WriteRequest> =
-        dataSource.createWriteRequests(uris).map(::WriteRequest)
+        dataSource.createWriteRequests(uris).map { WriteRequest(it.request, it.uris) }
 
     override suspend fun moveToFolder(uris: List<String>, relativePath: String): Int =
         dataSource.moveItems(uris, relativePath)
@@ -170,13 +170,13 @@ class MediaRepositoryImpl @Inject constructor(
     override suspend fun deleteLockedItems(ids: List<Long>) = lockedStore.delete(ids)
 
     override suspend fun createTrashRequests(uris: List<String>, trash: Boolean): List<WriteRequest> =
-        dataSource.createTrashRequests(uris, trash).map(::WriteRequest)
+        dataSource.createTrashRequests(uris, trash).map { WriteRequest(it.request, it.uris) }
 
     override suspend fun createDeleteRequests(uris: List<String>): List<WriteRequest> =
-        dataSource.createDeleteRequests(uris).map(::WriteRequest)
+        dataSource.createDeleteRequests(uris).map { WriteRequest(it.request, it.uris) }
 
     override suspend fun createFavoriteRequests(uris: List<String>, favorite: Boolean): List<WriteRequest> =
-        dataSource.createFavoriteRequests(uris, favorite).map(::WriteRequest)
+        dataSource.createFavoriteRequests(uris, favorite).map { WriteRequest(it.request, it.uris) }
 
     override fun observeTimeline(bucketId: Long?, search: SearchCriteria?): Flow<List<TimelineSection>> =
         if (bucketId == SpecialAlbums.LOCKED) {
