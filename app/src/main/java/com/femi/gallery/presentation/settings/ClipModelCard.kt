@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +41,8 @@ import com.femi.gallery.domain.clip.ClipModelKind
 import com.femi.gallery.domain.repository.SemanticSearchStrictness
 import com.femi.gallery.domain.clip.ClipModelStatus
 import com.femi.gallery.domain.clip.ClipScanStatus
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
 
 /**
  * Describe-a-photo: the two model files the person installs, a switch for using them in search, and how far
@@ -60,12 +61,13 @@ fun ClipModelCard(viewModel: ClipModelViewModel = hiltViewModel()) {
     var showInfoDialog by remember { mutableStateOf(false) }
 
     if (showInfoDialog) {
-        AlertDialog(
+        ExpressiveAlertDialog(
+            icon = Icons.Outlined.Info,
             onDismissRequest = { showInfoDialog = false },
             title = { Text(stringResource(R.string.clip_info_title)) },
             text = { Text(stringResource(R.string.clip_info_body)) },
             confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }) {
+                ExpressiveDialogButton(onClick = { showInfoDialog = false }) {
                     Text(stringResource(R.string.clip_info_close))
                 }
             }

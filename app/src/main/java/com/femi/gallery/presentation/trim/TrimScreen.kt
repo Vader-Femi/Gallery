@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -32,7 +31,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +63,9 @@ import com.femi.gallery.playback.PlayerFactory
 import com.femi.gallery.domain.video.TrimFailure
 import com.femi.gallery.domain.video.TrimMath
 import kotlinx.coroutines.delay
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import androidx.compose.material.icons.outlined.Info
 
 /**
  * Trims a video: a preview that plays only the kept part, a bar with two handles, and "Save trimmed copy", which
@@ -145,11 +146,12 @@ fun TrimScreen(
         }
     }
     (state.export as? TrimExport.Failed)?.let { failed ->
-        AlertDialog(
+        ExpressiveAlertDialog(
+            icon = Icons.Outlined.Info,
             onDismissRequest = viewModel::dismissFailure,
             title = { Text(stringResource(R.string.trim_failed_title)) },
             text = { Text(stringResource(failureMessage(failed.reason))) },
-            confirmButton = { TextButton(onClick = viewModel::dismissFailure) { Text(stringResource(R.string.trim_ok)) } },
+            confirmButton = { ExpressiveDialogButton(onClick = viewModel::dismissFailure) { Text(stringResource(R.string.trim_ok)) } },
         )
     }
 
@@ -323,13 +325,13 @@ fun TrimScreen(
 
 @Composable
 private fun ExportProgress(percent: Int, onCancel: () -> Unit) {
-    AlertDialog(
+    ExpressiveAlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.trim_exporting, percent)) },
         text = {
             LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
         },
-        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.picker_cancel)) } },
+        confirmButton = { ExpressiveDialogButton(onClick = onCancel) { Text(stringResource(R.string.picker_cancel)) } },
     )
 }
 

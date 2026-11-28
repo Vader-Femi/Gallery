@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,7 +55,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -100,6 +98,8 @@ import com.femi.gallery.presentation.common.ImmersiveMode
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 import androidx.media3.common.MediaItem as PlayerMediaItem
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
 
 /**
  * Plays photos one after another (a story, a place or an album). Tap to pause or resume, swipe to
@@ -402,7 +402,7 @@ fun SlideshowScreen(
     }
 
     if (showMusicDialog) {
-        AlertDialog(
+        ExpressiveAlertDialog(
             onDismissRequest = { showMusicDialog = false },
             title = {
                 Text(
@@ -476,7 +476,7 @@ fun SlideshowScreen(
                             )
                         }
 
-                        TextButton(
+                        ExpressiveDialogButton(
                             onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
                             modifier = Modifier.padding(start = 40.dp),
                         ) {
@@ -514,7 +514,7 @@ fun SlideshowScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showMusicDialog = false }) {
+                ExpressiveDialogButton(onClick = { showMusicDialog = false }) {
                     Text(stringResource(R.string.slideshow_music_done))
                 }
             },

@@ -22,7 +22,7 @@ for f in "$J"/presentation/stories/StoryTitles.kt "$J"/presentation/viewer/Media
     [ -f "$f" ] && SOURCES+=("$f")
 done
 TESTS=()
-for dir in domain presentation/stories presentation/viewer core/perf core/haptics; do
+for dir in domain presentation/stories presentation/viewer presentation/common core/perf core/haptics; do
     [ -d "$T/$dir" ] && while IFS= read -r f; do TESTS+=("$f"); done < <(find "$T/$dir" -name '*.kt')
 done
 

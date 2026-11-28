@@ -14,14 +14,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.femi.gallery.R
 import com.femi.gallery.domain.model.AlbumPaths
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
 
 /** Bottom sheet for choosing the album to move or copy to, with a "New album" option. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,7 +154,8 @@ fun NameDialog(
     var text by rememberSaveable { mutableStateOf(initialName) }
     val cleanName = AlbumPaths.sanitizeName(text)
 
-    AlertDialog(
+    ExpressiveAlertDialog(
+        icon = Icons.Outlined.Edit,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -165,8 +167,8 @@ fun NameDialog(
             )
         },
         confirmButton = {
-            TextButton(enabled = cleanName != null, onClick = { cleanName?.let(onConfirm) }) { Text(confirmLabel) }
+            ExpressiveDialogButton(enabled = cleanName != null, onClick = { cleanName?.let(onConfirm) }) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_cancel)) } },
+        dismissButton = { ExpressiveDialogButton(onClick = onDismiss) { Text(stringResource(R.string.picker_cancel)) } },
     )
 }

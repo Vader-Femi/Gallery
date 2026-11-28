@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.PhotoFilter
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -74,6 +73,9 @@ import com.femi.gallery.domain.edit.EditFilter
 import com.femi.gallery.domain.edit.EditState
 import com.femi.gallery.presentation.selection.WriteRequestHandler
 import kotlin.math.roundToInt
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import androidx.compose.material.icons.outlined.Delete
 
 private val PanelColor = Color(0xFF1C1C1E)
 
@@ -114,20 +116,21 @@ fun EditorScreen(
     // Replacing overwrites the photo for good, so it is only done after the person has agreed to it.
     var confirmReplace by rememberSaveable { mutableStateOf(false) }
     if (confirmReplace) {
-        AlertDialog(
+        ExpressiveAlertDialog(
+            destructive = true,
             onDismissRequest = { confirmReplace = false },
             title = { Text(stringResource(R.string.editor_replace_title)) },
             text = { Text(stringResource(R.string.editor_replace_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     confirmReplace = false
                     viewModel.saveReplacingOriginal()
                 }) { Text(stringResource(R.string.editor_replace_confirm)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { confirmReplace = false }) { Text(stringResource(R.string.picker_cancel)) }
-                    TextButton(onClick = {
+                    ExpressiveDialogButton(onClick = { confirmReplace = false }) { Text(stringResource(R.string.picker_cancel)) }
+                    ExpressiveDialogButton(onClick = {
                         confirmReplace = false
                         viewModel.saveAsCopy()
                     }) { Text(stringResource(R.string.editor_save_copy)) }
@@ -214,13 +217,15 @@ fun EditorScreen(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
+        ExpressiveAlertDialog(
+            destructive = true,
+            icon = Icons.Outlined.Delete,
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.editor_discard_title)) },
             text = { Text(stringResource(R.string.editor_discard_body)) },
-            confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.editor_discard_confirm)) } },
+            confirmButton = { ExpressiveDialogButton(onClick = onClose) { Text(stringResource(R.string.editor_discard_confirm)) } },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.editor_keep_editing)) }
+                ExpressiveDialogButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.editor_keep_editing)) }
             },
         )
     }

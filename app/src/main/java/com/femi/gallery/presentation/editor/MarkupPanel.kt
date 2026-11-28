@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -49,6 +48,8 @@ import com.femi.gallery.domain.edit.MarkupMath
 import com.femi.gallery.domain.edit.MarkupPalette
 import com.femi.gallery.domain.edit.MarkupSticker
 import com.femi.gallery.domain.edit.MarkupText
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
 
 /** The text being typed: [id] is the text that is being changed, or null for a new one. */
 private class TextEntry(val id: Long?, val initial: String)
@@ -133,7 +134,7 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
 
     entry?.let { current ->
         var text by remember(current) { mutableStateOf(current.initial) }
-        AlertDialog(
+        ExpressiveAlertDialog(
             onDismissRequest = { entry = null },
             title = { Text(stringResource(R.string.markup_text)) },
             text = {
@@ -145,7 +146,7 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                 )
             },
             confirmButton = {
-                TextButton(
+                ExpressiveDialogButton(
                     enabled = text.isNotBlank() || current.id != null,
                     onClick = {
                         if (current.id == null) viewModel.addText(text) else viewModel.editText(current.id, text)
@@ -153,7 +154,7 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                     },
                 ) { Text(stringResource(R.string.markup_done)) }
             },
-            dismissButton = { TextButton(onClick = { entry = null }) { Text(stringResource(R.string.picker_cancel)) } },
+            dismissButton = { ExpressiveDialogButton(onClick = { entry = null }) { Text(stringResource(R.string.picker_cancel)) } },
         )
     }
 }
@@ -197,11 +198,13 @@ private fun MarkupSlider(label: String, value: Float, range: ClosedFloatingPoint
 /** Ask before cropping, turning or straightening removes the markup. */
 @Composable
 fun ConfirmClearMarkupDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
+    ExpressiveAlertDialog(
+        destructive = true,
+        icon = Icons.Outlined.Delete,
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.markup_clear_title)) },
         text = { Text(stringResource(R.string.markup_clear_body)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.markup_clear_confirm)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.editor_keep_editing)) } },
+        confirmButton = { ExpressiveDialogButton(onClick = onConfirm) { Text(stringResource(R.string.markup_clear_confirm)) } },
+        dismissButton = { ExpressiveDialogButton(onClick = onCancel) { Text(stringResource(R.string.editor_keep_editing)) } },
     )
 }

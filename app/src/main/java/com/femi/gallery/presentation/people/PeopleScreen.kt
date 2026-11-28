@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -43,7 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +71,8 @@ import com.femi.gallery.data.db.PersonRow
 import com.femi.gallery.domain.face.FaceScanStatus
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.selection.NameDialog
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -112,12 +112,13 @@ fun PeopleScreen(
     }
 
     mergeCandidate?.let { (source, target) ->
-        AlertDialog(
+        ExpressiveAlertDialog(
+            icon = Icons.Outlined.Face,
             onDismissRequest = { mergeCandidate = null },
             title = { Text(stringResource(R.string.people_merge_title)) },
             text = { Text(stringResource(R.string.people_merge_message, target.name)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     viewModel.mergePeople(survivorId = target.id, absorbedId = source.id, newName = target.name)
                     mergeCandidate = null
                 }) {
@@ -125,7 +126,7 @@ fun PeopleScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mergeCandidate = null }) {
+                ExpressiveDialogButton(onClick = { mergeCandidate = null }) {
                     Text(stringResource(R.string.picker_cancel))
                 }
             },

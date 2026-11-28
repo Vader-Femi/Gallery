@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.femi.gallery.R
 import com.femi.gallery.domain.locked.PassphrasePolicy
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
 import com.femi.gallery.presentation.common.findActivity
 import com.femi.gallery.presentation.locked.BiometricAuth
 import java.time.LocalDate
@@ -174,37 +174,40 @@ fun LockedProtectionCard(viewModel: LockedProtectionViewModel = hiltViewModel())
     }
 
     when (step) {
-        Step.ConfirmAuthOn -> AlertDialog(
+        Step.ConfirmAuthOn -> ExpressiveAlertDialog(
+            icon = Icons.Outlined.Lock,
             onDismissRequest = ::reset,
             title = { Text(stringResource(R.string.locked_protect_auth_warning_title)) },
             text = { Text(stringResource(R.string.locked_protect_auth_warning_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     reset()
                     authenticate { viewModel.setAuthRequired(true) }
                 }) { Text(stringResource(R.string.locked_protect_auth_turn_on)) }
             },
-            dismissButton = { TextButton(onClick = ::reset) { Text(stringResource(R.string.picker_cancel)) } },
+            dismissButton = { ExpressiveDialogButton(onClick = ::reset) { Text(stringResource(R.string.picker_cancel)) } },
         )
 
-        Step.ConfirmReplace -> AlertDialog(
+        Step.ConfirmReplace -> ExpressiveAlertDialog(
+            destructive = true,
             onDismissRequest = ::giveUp,
             title = { Text(stringResource(R.string.locked_backup_lost_confirm_title)) },
             text = { Text(stringResource(R.string.locked_backup_lost_confirm_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     step = Step.ImportFile
                     openFile.launch(arrayOf("*/*"))
                 }) { Text(stringResource(R.string.locked_backup_continue)) }
             },
-            dismissButton = { TextButton(onClick = ::giveUp) { Text(stringResource(R.string.picker_cancel)) } },
+            dismissButton = { ExpressiveDialogButton(onClick = ::giveUp) { Text(stringResource(R.string.picker_cancel)) } },
         )
 
         Step.ExportPassphrase, Step.ImportPassphrase -> {
             val exporting = step == Step.ExportPassphrase
             val acceptable = PassphrasePolicy.isAcceptable(passphrase)
             val matches = passphrase == repeat
-            AlertDialog(
+            ExpressiveAlertDialog(
+                icon = Icons.Outlined.Lock,
                 onDismissRequest = ::giveUp,
                 title = {
                     Text(stringResource(if (exporting) R.string.locked_backup_pass_title_export else R.string.locked_backup_pass_title_import))
@@ -242,7 +245,7 @@ fun LockedProtectionCard(viewModel: LockedProtectionViewModel = hiltViewModel())
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    ExpressiveDialogButton(
                         enabled = if (exporting) acceptable && matches else passphrase.isNotEmpty(),
                         onClick = {
                             if (exporting) {
@@ -258,7 +261,7 @@ fun LockedProtectionCard(viewModel: LockedProtectionViewModel = hiltViewModel())
                         },
                     ) { Text(stringResource(R.string.locked_backup_continue)) }
                 },
-                dismissButton = { TextButton(onClick = ::giveUp) { Text(stringResource(R.string.picker_cancel)) } },
+                dismissButton = { ExpressiveDialogButton(onClick = ::giveUp) { Text(stringResource(R.string.picker_cancel)) } },
             )
         }
 
@@ -285,17 +288,17 @@ fun LockedProtectionCard(viewModel: LockedProtectionViewModel = hiltViewModel())
             LockedProtectionState.Result.KeyProblem -> stringResource(R.string.locked_backup_failed_key)
             LockedProtectionState.Result.Other -> stringResource(R.string.locked_backup_failed_other)
         }
-        AlertDialog(
+        ExpressiveAlertDialog(
             onDismissRequest = viewModel::dismissResult,
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = viewModel::dismissResult) { Text(stringResource(R.string.locked_ok)) } },
+            confirmButton = { ExpressiveDialogButton(onClick = viewModel::dismissResult) { Text(stringResource(R.string.locked_ok)) } },
         )
     }
 }
 
 @Composable
 private fun ProgressDialog(text: String, progress: Float?, onCancel: () -> Unit) {
-    AlertDialog(
+    ExpressiveAlertDialog(
         onDismissRequest = {},
         title = { Text(text) },
         text = {
@@ -305,6 +308,6 @@ private fun ProgressDialog(text: String, progress: Float?, onCancel: () -> Unit)
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.picker_cancel)) } },
+        confirmButton = { ExpressiveDialogButton(onClick = onCancel) { Text(stringResource(R.string.picker_cancel)) } },
     )
 }

@@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,7 +57,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +91,9 @@ import com.femi.gallery.R
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.presentation.common.HugeTopAppBar
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import androidx.compose.material.icons.outlined.DeleteForever
 
 private data class LanguageOption(
     val tag: String,
@@ -207,17 +208,19 @@ fun SettingsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     if (showEraseFaces) {
-        AlertDialog(
+        ExpressiveAlertDialog(
+            destructive = true,
+            icon = Icons.Outlined.DeleteForever,
             onDismissRequest = { showEraseFaces = false },
             title = { Text(stringResource(R.string.settings_face_erase_title)) },
             text = { Text(stringResource(R.string.settings_face_erase_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     showEraseFaces = false
                     viewModel.setFaceRecognition(false)
                 }) { Text(stringResource(R.string.settings_face_erase_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { showEraseFaces = false }) { Text(stringResource(R.string.picker_cancel)) } },
+            dismissButton = { ExpressiveDialogButton(onClick = { showEraseFaces = false }) { Text(stringResource(R.string.picker_cancel)) } },
         )
     }
 
@@ -509,7 +512,7 @@ fun SettingsScreen(
         }
 
         if (showHideAlbumsDialog) {
-            AlertDialog(
+            ExpressiveAlertDialog(
                 onDismissRequest = { showHideAlbumsDialog = false },
                 title = { Text(stringResource(R.string.settings_hide_albums_dialog_title)) },
                 text = {
@@ -558,7 +561,7 @@ fun SettingsScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showHideAlbumsDialog = false }) {
+                    ExpressiveDialogButton(onClick = { showHideAlbumsDialog = false }) {
                         Text(stringResource(android.R.string.ok))
                     }
                 }
