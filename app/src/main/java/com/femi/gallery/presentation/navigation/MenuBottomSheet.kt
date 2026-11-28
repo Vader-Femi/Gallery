@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.navigation
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,14 +35,19 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
 import com.femi.gallery.domain.model.SpecialAlbums
+import com.femi.gallery.presentation.common.ExpressiveBottomSheet
+import com.femi.gallery.presentation.common.springyPress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,10 +58,8 @@ fun MenuBottomSheet(
 ) {
     // Fix 8: Remove explicit rememberBottomSheetState(Hidden) so ModalBottomSheet uses its
     // built-in PartiallyExpanded → Expanded M3 Expressive entrance animation.
-    ModalBottomSheet(
+    ExpressiveBottomSheet(
         onDismissRequest = onDismiss,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {
         Column(
@@ -236,12 +239,18 @@ private fun ExpressiveMenuCard(
     modifier: Modifier = Modifier,
 ) {
     // Fix 5: MaterialTheme.shapes.extraLarge replaces hard-coded RoundedCornerShape(22.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 2.dp,
-        modifier = modifier.height(100.dp),
+        modifier = modifier.springyPress(interaction).height(100.dp),
     ) {
         Column(
             modifier = Modifier
@@ -284,12 +293,18 @@ private fun ExpressivePillButton(
     modifier: Modifier = Modifier,
 ) {
     // Fix 5: MaterialTheme.shapes.extraLarge replaces hard-coded RoundedCornerShape(28.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 2.dp,
-        modifier = modifier.height(56.dp),
+        modifier = modifier.springyPress(interaction).height(56.dp),
     ) {
         Row(
             modifier = Modifier

@@ -1,25 +1,28 @@
 package com.femi.gallery.presentation.selection
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,9 +33,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -41,7 +49,12 @@ import coil3.compose.AsyncImage
 import com.femi.gallery.R
 import com.femi.gallery.domain.model.AlbumPaths
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveBottomSheet
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import com.femi.gallery.presentation.common.SheetHeader
+import com.femi.gallery.presentation.common.segmentPosition
+import com.femi.gallery.presentation.common.segmentShape
+import com.femi.gallery.presentation.common.springyPress
 
 /** Bottom sheet for choosing the album to move or copy to, with a "New album" option. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,13 +69,17 @@ fun AlbumPickerSheet(
     var creating by rememberSaveable { mutableStateOf(false) }
     val handleChoose by androidx.compose.runtime.rememberUpdatedState(onChoose)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = stringResource(if (mode == PickerMode.Move) R.string.picker_move_title else R.string.picker_copy_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(
+            title = stringResource(if (mode == PickerMode.Move) R.string.picker_move_title else R.string.picker_copy_title),
+            icon = Icons.Outlined.DriveFileMove,
         )
-        LazyColumn(modifier = Modifier.navigationBarsPadding()) {
+        LazyColumn(
+            modifier = Modifier.navigationBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            // The way to a new album stands out from the albums: a tonal primary card, with a gap under it.
             item(key = "new") {
                 PickerRow(
                     onClick = { creating = true },
@@ -70,14 +87,19 @@ fun AlbumPickerSheet(
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     },
                     title = stringResource(R.string.picker_new_album),
                     subtitle = null,
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    leadingColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
             }
-            items(albums, key = { it.bucketId }, contentType = { "album_picker_row" }) { album ->
+            itemsIndexed(albums, key = { _, album -> album.bucketId }, contentType = { _, _ -> "album_picker_row" }) { index, album ->
                 val handleRowClick: () -> Unit = remember(album.bucketId) { { handleChoose(album.relativePath) } }
                 PickerRow(
                     onClick = handleRowClick,
@@ -91,6 +113,10 @@ fun AlbumPickerSheet(
                     },
                     title = album.name.ifEmpty { stringResource(R.string.album_unnamed) },
                     subtitle = pluralStringResource(R.plurals.album_item_count, album.itemCount, album.itemCount),
+                    shape = segmentShape(segmentPosition(index, albums.size)),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    leadingColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
             }
         }
@@ -113,30 +139,54 @@ private fun PickerRow(
     leading: @Composable () -> Unit,
     title: String,
     subtitle: String?,
+    shape: Shape,
+    containerColor: Color,
+    contentColor: Color,
+    leadingColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        interactionSource = interaction,
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .springyPress(interaction),
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) { leading() }
-        androidx.compose.foundation.layout.Column {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(leadingColor),
+                contentAlignment = Alignment.Center,
+            ) { leading() }
+            Column {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = contentColor.copy(alpha = 0.7f),
+                    )
+                }
             }
         }
     }

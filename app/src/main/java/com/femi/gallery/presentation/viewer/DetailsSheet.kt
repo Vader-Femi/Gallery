@@ -25,12 +25,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,10 @@ import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
 import com.femi.gallery.domain.model.MediaDetails
 import com.femi.gallery.domain.model.SelectionSummary
+import com.femi.gallery.presentation.common.ExpressiveBottomSheet
+import com.femi.gallery.presentation.common.SheetHeader
+import com.femi.gallery.presentation.common.segmentPosition
+import com.femi.gallery.presentation.common.segmentShape
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -61,7 +66,8 @@ fun DetailsSheet(
     onDismiss: () -> Unit,
     scrollToBottom: Boolean = false,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(title = stringResource(R.string.details_title), icon = Icons.Outlined.Info)
         DetailsContent(
             details = details,
             modifier = Modifier
@@ -147,24 +153,29 @@ fun DetailsContent(
     Column(
         modifier = modifier
             .verticalScroll(scrollState)
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        DetailRow(stringResource(R.string.details_file), item.displayName)
-        DetailRow(stringResource(R.string.details_taken), taken)
+        // The facts are collected first, so that each can be drawn as a part of one segmented group.
+        val rows = mutableListOf<Pair<String, String>>()
+        fun row(label: String, value: String) {
+            rows += label to value
+        }
+        row(stringResource(R.string.details_file), item.displayName)
+        row(stringResource(R.string.details_taken), taken)
         if (item.relativePath.isNotEmpty()) {
-            DetailRow(stringResource(R.string.details_folder), item.relativePath)
+            row(stringResource(R.string.details_folder), item.relativePath)
         }
         if (item.width > 0 && item.height > 0) {
-            DetailRow(stringResource(R.string.details_resolution), formatResolution(item.width, item.height))
+            row(stringResource(R.string.details_resolution), formatResolution(item.width, item.height))
         }
-        DetailRow(stringResource(R.string.details_size), Formatter.formatShortFileSize(context, item.sizeBytes))
+        row(stringResource(R.string.details_size), Formatter.formatShortFileSize(context, item.sizeBytes))
         if (item.isVideo && item.durationMillis > 0) {
-            DetailRow(stringResource(R.string.details_duration), formatDuration(item.durationMillis))
+            row(stringResource(R.string.details_duration), formatDuration(item.durationMillis))
         }
         if (item.isVideo && details.fps != null && details.fps > 0.0) {
-            DetailRow(stringResource(R.string.details_framerate), formatFps(details.fps))
+            row(stringResource(R.string.details_framerate), formatFps(details.fps))
         }
-        details.camera?.let { DetailRow(stringResource(R.string.details_camera), it) }
+        details.camera?.let { row(stringResource(R.string.details_camera), it) }
 
         val settings = listOfNotNull(
             details.aperture?.let { String.format(Locale.US, "f/%.1f", it) },
@@ -173,13 +184,19 @@ fun DetailsContent(
             details.focalLengthMm?.let { String.format(Locale.US, "%.1f mm", it) },
         )
         if (settings.isNotEmpty()) {
-            DetailRow(stringResource(R.string.details_settings), settings.joinToString("  ·  "))
+            row(stringResource(R.string.details_settings), settings.joinToString("  ·  "))
         }
         if (details.latitude != null && details.longitude != null) {
-            DetailRow(
+            row(
                 stringResource(R.string.details_location),
                 String.format(Locale.US, "%.5f, %.5f", details.latitude, details.longitude),
             )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            rows.forEachIndexed { index, (label, value) ->
+                DetailCard(label, value, segmentShape(segmentPosition(index, rows.size)))
+            }
         }
 
         if (!details.detectedText.isNullOrBlank()) {
@@ -229,7 +246,8 @@ fun MultiDetailsSheet(
     summary: SelectionSummary,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(title = stringResource(R.string.details_title), icon = Icons.Outlined.Info)
         MultiDetailsContent(
             summary = summary,
             modifier = Modifier
@@ -260,45 +278,56 @@ fun MultiDetailsContent(
         else -> pluralStringResource(R.plurals.album_item_count, summary.totalCount, summary.totalCount)
     }
 
+    val rows = mutableListOf<Pair<String, String>>()
+    fun row(label: String, value: String) {
+        rows += label to value
+    }
+    row(stringResource(R.string.details_items), itemsText)
+    row(stringResource(R.string.details_taken), dateRange)
+    row(stringResource(R.string.details_size), Formatter.formatShortFileSize(context, summary.totalSizeBytes))
+    if (summary.totalVideoDurationMillis > 0L) {
+        row(stringResource(R.string.details_duration), formatDuration(summary.totalVideoDurationMillis))
+    }
+    if (summary.folders.isNotEmpty()) {
+        val maxShown = 5
+        val displayed = summary.folders.take(maxShown)
+        val remaining = summary.folders.size - displayed.size
+        val folderText = if (remaining > 0) {
+            displayed.joinToString("\n") + "\n" + stringResource(R.string.details_more_folders, remaining)
+        } else {
+            displayed.joinToString("\n")
+        }
+        row(
+            stringResource(if (summary.folders.size == 1) R.string.details_folder else R.string.details_folders),
+            folderText,
+        )
+    }
+
     Column(
         modifier = modifier
             .verticalScroll(scrollState)
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.details_title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        DetailRow(stringResource(R.string.details_items), itemsText)
-        DetailRow(stringResource(R.string.details_taken), dateRange)
-        DetailRow(stringResource(R.string.details_size), Formatter.formatShortFileSize(context, summary.totalSizeBytes))
-        if (summary.totalVideoDurationMillis > 0L) {
-            DetailRow(stringResource(R.string.details_duration), formatDuration(summary.totalVideoDurationMillis))
-        }
-        if (summary.folders.isNotEmpty()) {
-            val maxShown = 5
-            val displayed = summary.folders.take(maxShown)
-            val remaining = summary.folders.size - displayed.size
-            val folderText = if (remaining > 0) {
-                displayed.joinToString("\n") + "\n" + stringResource(R.string.details_more_folders, remaining)
-            } else {
-                displayed.joinToString("\n")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            rows.forEachIndexed { index, (label, value) ->
+                DetailCard(label, value, segmentShape(segmentPosition(index, rows.size)))
             }
-            DetailRow(
-                label = stringResource(if (summary.folders.size == 1) R.string.details_folder else R.string.details_folders),
-                value = folderText,
-            )
         }
         Spacer(Modifier.height(24.dp))
     }
 }
 
+/** One fact about the photo, as a card; its corners say where it is in the group. */
 @Composable
-private fun DetailRow(label: String, value: String) {
-    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+private fun DetailCard(label: String, value: String, shape: Shape) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = value, style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
