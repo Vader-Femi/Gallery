@@ -3,12 +3,21 @@ package com.femi.gallery.domain.scan
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IndexingPolicyTest {
+
+    @Test
+    fun defaultsUseNightWhileChargingAndManualResume() {
+        assertEquals(IndexingSchedule.AtNightWhileCharging, IndexingPolicy.DEFAULT_SCHEDULE)
+        assertEquals(IndexingResumeMode.UntilITurnItOn, IndexingPolicy.DEFAULT_RESUME_MODE)
+    }
 
     @Test
     fun nightWindowSpansTenPmToSixAm() {
@@ -51,6 +60,126 @@ class IndexingPolicyTest {
     }
 
     @Test
+    fun computeResumeAtMillisHandlesAllModesAndPastTenPm() {
+        val day = LocalDate.of(2026, 11, 29)
+        val morning = ZonedDateTime.of(day, LocalTime.of(9, 10), ZoneOffset.UTC)
+        val lateNight = ZonedDateTime.of(day, LocalTime.of(22, 30), ZoneOffset.UTC)
+
+        assertNull(IndexingPolicy.computeResumeAtMillis(IndexingResumeMode.UntilITurnItOn, morning))
+        assertEquals(
+            ZonedDateTime.of(day, LocalTime.of(22, 0), ZoneOffset.UTC).toInstant().toEpochMilli(),
+            IndexingPolicy.computeResumeAtMillis(IndexingResumeMode.AtTenPm, morning),
+        )
+        assertEquals(
+            ZonedDateTime.of(day.plusDays(1), LocalTime.of(22, 0), ZoneOffset.UTC).toInstant().toEpochMilli(),
+            IndexingPolicy.computeResumeAtMillis(IndexingResumeMode.AtTenPm, lateNight),
+        )
+        assertEquals(
+            morning.toInstant().toEpochMilli() + IndexingPolicy.TWENTY_FOUR_HOURS_MS,
+            IndexingPolicy.computeResumeAtMillis(IndexingResumeMode.In24Hours, morning),
+        )
+    }
+
+    @Test
+    fun effectivelyPausedExpiresAtDeadline() {
+        assertTrue(IndexingPolicy.isEffectivelyPaused(paused = true, resumeAtMillis = null, nowEpochMillis = 5_000L))
+        assertTrue(IndexingPolicy.isEffectivelyPaused(paused = true, resumeAtMillis = 10_000L, nowEpochMillis = 9_999L))
+        assertFalse(IndexingPolicy.isEffectivelyPaused(paused = true, resumeAtMillis = 10_000L, nowEpochMillis = 10_000L))
+        assertFalse(IndexingPolicy.isEffectivelyPaused(paused = false, resumeAtMillis = 10_000L, nowEpochMillis = 1_000L))
+    }
+
+    @Test
+    fun liveStateReflectsPauseRunningAndWaitingStates() {
+        val noon = LocalTime.of(12, 0)
+        val night = LocalTime.of(23, 0)
+
+        assertEquals(
+            IndexingLiveState.PausedUntilManual,
+            IndexingPolicy.liveState(
+                paused = true,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = false,
+                isAnyScanRunning = false,
+                nowTime = noon,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.PausedUntilTime,
+            IndexingPolicy.liveState(
+                paused = true,
+                resumeAtMillis = 5_000L,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = false,
+                isAnyScanRunning = false,
+                nowTime = noon,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.IndexingNow,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = true,
+                isAnyScanRunning = true,
+                nowTime = night,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.WaitingForNightAndCharger,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = false,
+                isAnyScanRunning = false,
+                nowTime = noon,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.WaitingForNight,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = true,
+                isAnyScanRunning = false,
+                nowTime = noon,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.WaitingForCharger,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = false,
+                isAnyScanRunning = false,
+                nowTime = night,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.Active,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNightWhileCharging,
+                isCharging = true,
+                isAnyScanRunning = false,
+                nowTime = night,
+            ),
+        )
+    }
+
+    @Test
     fun canRunAutomaticallyRespectsPauseScheduleChargingAndNight() {
         val noon = LocalTime.of(12, 0)
         val night = LocalTime.of(23, 30)
@@ -67,10 +196,37 @@ class IndexingPolicyTest {
     }
 
     @Test
-    fun migrateLegacyPreservesPreviousIntent() {
-        assertEquals(false to IndexingSchedule.Anytime, IndexingPolicy.migrateLegacy(backgroundScan = true, scanOnlyWhileCharging = false))
-        assertEquals(false to IndexingSchedule.WhileCharging, IndexingPolicy.migrateLegacy(backgroundScan = true, scanOnlyWhileCharging = true))
-        assertEquals(true to IndexingSchedule.Anytime, IndexingPolicy.migrateLegacy(backgroundScan = false, scanOnlyWhileCharging = false))
-        assertEquals(true to IndexingSchedule.WhileCharging, IndexingPolicy.migrateLegacy(backgroundScan = false, scanOnlyWhileCharging = true))
+    fun migrateLegacyUsesNightDefaultOnFreshInstallAndPreservesExplicitLegacyValues() {
+        val fresh = IndexingPolicy.migrateLegacy(
+            hasLegacyBackgroundScan = false,
+            legacyBackgroundScan = true,
+            hasLegacyOnlyCharging = false,
+            legacyOnlyCharging = false,
+        )
+        assertEquals(false to IndexingSchedule.AtNightWhileCharging, fresh)
+
+        val explicitAnytime = IndexingPolicy.migrateLegacy(
+            hasLegacyBackgroundScan = true,
+            legacyBackgroundScan = true,
+            hasLegacyOnlyCharging = true,
+            legacyOnlyCharging = false,
+        )
+        assertEquals(false to IndexingSchedule.Anytime, explicitAnytime)
+
+        val explicitCharging = IndexingPolicy.migrateLegacy(
+            hasLegacyBackgroundScan = true,
+            legacyBackgroundScan = true,
+            hasLegacyOnlyCharging = true,
+            legacyOnlyCharging = true,
+        )
+        assertEquals(false to IndexingSchedule.WhileCharging, explicitCharging)
+
+        val explicitDisabled = IndexingPolicy.migrateLegacy(
+            hasLegacyBackgroundScan = true,
+            legacyBackgroundScan = false,
+            hasLegacyOnlyCharging = false,
+            legacyOnlyCharging = false,
+        )
+        assertEquals(true to IndexingSchedule.Anytime, explicitDisabled)
     }
 }

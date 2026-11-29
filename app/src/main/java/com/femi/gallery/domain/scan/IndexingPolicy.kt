@@ -3,6 +3,7 @@ package com.femi.gallery.domain.scan
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 enum class IndexingSchedule {
     /** Index new photos whenever the app is used or in the background (when battery is not low). */
@@ -15,15 +16,63 @@ enum class IndexingSchedule {
     AtNightWhileCharging,
 }
 
+enum class IndexingResumeMode {
+    /** Stay paused until the user manually turns indexing back on. */
+    UntilITurnItOn,
+
+    /** Automatically resume at the next 10:00 PM. */
+    AtTenPm,
+
+    /** Automatically resume 24 hours after pausing. */
+    In24Hours,
+}
+
+enum class IndexingLiveState {
+    PausedUntilManual,
+    PausedUntilTime,
+    IndexingNow,
+    Active,
+    WaitingForCharger,
+    WaitingForNight,
+    WaitingForNightAndCharger,
+}
+
 object IndexingPolicy {
     const val NIGHT_START_HOUR = 22
     const val NIGHT_END_HOUR = 6
+    const val TWENTY_FOUR_HOURS_MS = 24L * 60 * 60 * 1000L
+
+    val DEFAULT_SCHEDULE = IndexingSchedule.AtNightWhileCharging
+    val DEFAULT_RESUME_MODE = IndexingResumeMode.UntilITurnItOn
 
     fun isInNightWindow(now: LocalTime): Boolean =
         now.hour >= NIGHT_START_HOUR || now.hour < NIGHT_END_HOUR
 
     fun requiresCharging(schedule: IndexingSchedule): Boolean =
         schedule != IndexingSchedule.Anytime
+
+    fun isEffectivelyPaused(
+        paused: Boolean,
+        resumeAtMillis: Long?,
+        nowEpochMillis: Long,
+    ): Boolean = paused && (resumeAtMillis == null || nowEpochMillis < resumeAtMillis)
+
+    fun computeResumeAtMillis(
+        mode: IndexingResumeMode,
+        now: ZonedDateTime,
+    ): Long? = when (mode) {
+        IndexingResumeMode.UntilITurnItOn -> null
+        IndexingResumeMode.AtTenPm -> {
+            val targetDate = if (now.toLocalTime().hour < NIGHT_START_HOUR) {
+                now.toLocalDate()
+            } else {
+                now.toLocalDate().plusDays(1)
+            }
+            targetDate.atTime(NIGHT_START_HOUR, 0).atZone(now.zone).toInstant().toEpochMilli()
+        }
+        IndexingResumeMode.In24Hours ->
+            now.toInstant().toEpochMilli() + TWENTY_FOUR_HOURS_MS
+    }
 
     fun canRunAutomatically(
         paused: Boolean,
@@ -36,6 +85,36 @@ object IndexingPolicy {
             IndexingSchedule.Anytime -> true
             IndexingSchedule.WhileCharging -> isCharging
             IndexingSchedule.AtNightWhileCharging -> isCharging && isInNightWindow(now)
+        }
+    }
+
+    fun liveState(
+        paused: Boolean,
+        resumeAtMillis: Long?,
+        nowEpochMillis: Long,
+        schedule: IndexingSchedule,
+        isCharging: Boolean,
+        isAnyScanRunning: Boolean,
+        nowTime: LocalTime,
+    ): IndexingLiveState {
+        if (isEffectivelyPaused(paused, resumeAtMillis, nowEpochMillis)) {
+            return if (resumeAtMillis != null) {
+                IndexingLiveState.PausedUntilTime
+            } else {
+                IndexingLiveState.PausedUntilManual
+            }
+        }
+        if (isAnyScanRunning) return IndexingLiveState.IndexingNow
+        return when (schedule) {
+            IndexingSchedule.Anytime -> IndexingLiveState.Active
+            IndexingSchedule.WhileCharging ->
+                if (isCharging) IndexingLiveState.Active else IndexingLiveState.WaitingForCharger
+            IndexingSchedule.AtNightWhileCharging -> when {
+                isInNightWindow(nowTime) ->
+                    if (isCharging) IndexingLiveState.Active else IndexingLiveState.WaitingForCharger
+                isCharging -> IndexingLiveState.WaitingForNight
+                else -> IndexingLiveState.WaitingForNightAndCharger
+            }
         }
     }
 
@@ -61,14 +140,20 @@ object IndexingPolicy {
     }
 
     fun migrateLegacy(
-        backgroundScan: Boolean,
-        scanOnlyWhileCharging: Boolean,
+        hasLegacyBackgroundScan: Boolean,
+        legacyBackgroundScan: Boolean,
+        hasLegacyOnlyCharging: Boolean,
+        legacyOnlyCharging: Boolean,
     ): Pair<Boolean, IndexingSchedule> {
-        val schedule = if (scanOnlyWhileCharging) {
+        if (!hasLegacyBackgroundScan && !hasLegacyOnlyCharging) {
+            return false to DEFAULT_SCHEDULE
+        }
+        val paused = if (hasLegacyBackgroundScan) !legacyBackgroundScan else false
+        val schedule = if (hasLegacyOnlyCharging && legacyOnlyCharging) {
             IndexingSchedule.WhileCharging
         } else {
             IndexingSchedule.Anytime
         }
-        return (!backgroundScan) to schedule
+        return paused to schedule
     }
 }

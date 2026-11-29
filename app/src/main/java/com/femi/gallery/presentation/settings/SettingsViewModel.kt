@@ -10,6 +10,8 @@ import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.domain.model.Album
 import com.femi.gallery.domain.repository.SettingsRepository
+import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingResumeMode
 import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.domain.usecase.ObserveAlbumsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,7 +59,16 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val indexingSchedule: StateFlow<IndexingSchedule> = settingsRepository.indexingSchedule
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IndexingSchedule.Anytime)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IndexingPolicy.DEFAULT_SCHEDULE)
+
+    val indexingResumeMode: StateFlow<IndexingResumeMode> = settingsRepository.indexingResumeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IndexingPolicy.DEFAULT_RESUME_MODE)
+
+    val indexingResumeAtMillis: StateFlow<Long?> = settingsRepository.indexingResumeAtMillis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val liveScanProgress: StateFlow<BackgroundScanRunner.LiveScanProgress> = backgroundScanRunner.liveProgress
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackgroundScanRunner.LiveScanProgress())
 
     val faceRecognition: StateFlow<Boolean> = settingsRepository.faceRecognition
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
@@ -154,6 +165,26 @@ class SettingsViewModel @Inject constructor(
                 }
             } else {
                 backgroundScanRunner.stopAll()
+            }
+        }
+    }
+
+    fun setIndexingResumeMode(mode: IndexingResumeMode) {
+        viewModelScope.launch {
+            settingsRepository.setIndexingResumeMode(mode)
+            BackgroundScans.update(context, settingsRepository, settingsChanged = true)
+        }
+    }
+
+    fun checkIndexingAutoResume() {
+        viewModelScope.launch {
+            if (settingsRepository.resumeIndexingIfExpired()) {
+                BackgroundScans.update(context, settingsRepository, settingsChanged = true)
+                if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                    withContext(Dispatchers.Default) {
+                        backgroundScanRunner.startAll()
+                    }
+                }
             }
         }
     }

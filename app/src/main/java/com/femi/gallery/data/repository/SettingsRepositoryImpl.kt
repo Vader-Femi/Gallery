@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.femi.gallery.di.ApplicationScope
@@ -16,7 +17,9 @@ import com.femi.gallery.domain.model.SlideshowSpeed
 import com.femi.gallery.domain.repository.SemanticSearchStrictness
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingResumeMode
 import com.femi.gallery.domain.scan.IndexingSchedule
+import java.time.ZonedDateTime
 import com.femi.gallery.presentation.pictures.TimelineZoom
 import com.femi.gallery.presentation.settings.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -54,6 +57,8 @@ class SettingsRepositoryImpl @Inject constructor(
         private val KEY_SCAN_ONLY_CHARGING = booleanPreferencesKey("scan_only_while_charging")
         private val KEY_INDEXING_PAUSED = booleanPreferencesKey("indexing_paused")
         private val KEY_INDEXING_SCHEDULE = stringPreferencesKey("indexing_schedule")
+        private val KEY_INDEXING_RESUME_MODE = stringPreferencesKey("indexing_resume_mode")
+        private val KEY_INDEXING_RESUME_AT = longPreferencesKey("indexing_resume_at_millis")
         private val KEY_SLIDESHOW_SPEED = stringPreferencesKey("slideshow_speed")
         private val KEY_SLIDESHOW_SHUFFLE = booleanPreferencesKey("slideshow_shuffle")
         private val KEY_SLIDESHOW_MUSIC_ENABLED = booleanPreferencesKey("slideshow_music_enabled")
@@ -75,6 +80,9 @@ class SettingsRepositoryImpl @Inject constructor(
         @Volatile private var cachedSemanticSearch: Boolean? = null
         @Volatile private var cachedIndexingPaused: Boolean? = null
         @Volatile private var cachedIndexingSchedule: IndexingSchedule? = null
+        @Volatile private var cachedIndexingResumeMode: IndexingResumeMode? = null
+        @Volatile private var cachedIndexingResumeAt: Long? = null
+        @Volatile private var cachedIndexingResumeAtLoaded: Boolean = false
         @Volatile private var cachedPlayAudioInBackground: Boolean? = null
         @Volatile private var cachedPrivateSharing: Boolean? = null
         @Volatile private var cachedExpressiveHaptics: Boolean? = null
@@ -90,11 +98,13 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun readIndexingPaused(prefs: Preferences): Boolean =
+    private fun readIndexingPausedRaw(prefs: Preferences): Boolean =
         prefs[KEY_INDEXING_PAUSED]
             ?: IndexingPolicy.migrateLegacy(
-                backgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true,
-                scanOnlyWhileCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false,
+                hasLegacyBackgroundScan = prefs.contains(KEY_BACKGROUND_SCAN),
+                legacyBackgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true,
+                hasLegacyOnlyCharging = prefs.contains(KEY_SCAN_ONLY_CHARGING),
+                legacyOnlyCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false,
             ).first
 
     private fun readIndexingSchedule(prefs: Preferences): IndexingSchedule {
@@ -103,20 +113,39 @@ class SettingsRepositoryImpl @Inject constructor(
             return try {
                 IndexingSchedule.valueOf(raw)
             } catch (_: Exception) {
-                IndexingSchedule.Anytime
+                IndexingPolicy.DEFAULT_SCHEDULE
             }
         }
         return IndexingPolicy.migrateLegacy(
-            backgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true,
-            scanOnlyWhileCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false,
+            hasLegacyBackgroundScan = prefs.contains(KEY_BACKGROUND_SCAN),
+            legacyBackgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true,
+            hasLegacyOnlyCharging = prefs.contains(KEY_SCAN_ONLY_CHARGING),
+            legacyOnlyCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false,
         ).second
+    }
+
+    private fun readIndexingResumeMode(prefs: Preferences): IndexingResumeMode {
+        val raw = prefs[KEY_INDEXING_RESUME_MODE] ?: return IndexingPolicy.DEFAULT_RESUME_MODE
+        return try {
+            IndexingResumeMode.valueOf(raw)
+        } catch (_: Exception) {
+            IndexingPolicy.DEFAULT_RESUME_MODE
+        }
     }
 
     private fun updateCache(prefs: Preferences) {
         cachedThemeMode = prefs[KEY_THEME_MODE] ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         cachedSemanticSearch = prefs[KEY_SEMANTIC_SEARCH] ?: true
-        cachedIndexingPaused = readIndexingPaused(prefs)
+        val rawPaused = readIndexingPausedRaw(prefs)
+        val resumeAt = prefs[KEY_INDEXING_RESUME_AT]
+        cachedIndexingPaused = rawPaused
+        cachedIndexingResumeAt = resumeAt
+        cachedIndexingResumeAtLoaded = true
         cachedIndexingSchedule = readIndexingSchedule(prefs)
+        cachedIndexingResumeMode = readIndexingResumeMode(prefs)
+        if (rawPaused && resumeAt != null && System.currentTimeMillis() >= resumeAt) {
+            scope.launch { resumeIndexingIfExpired() }
+        }
         cachedPlayAudioInBackground = prefs[KEY_PLAY_AUDIO_IN_BACKGROUND] ?: false
         cachedPrivateSharing = prefs[KEY_PRIVATE_SHARING] ?: false
         cachedExpressiveHaptics = prefs[KEY_EXPRESSIVE_HAPTICS] ?: true
@@ -144,12 +173,32 @@ class SettingsRepositoryImpl @Inject constructor(
         it[KEY_PLAY_AUDIO_IN_BACKGROUND] ?: false
     }.distinctUntilChanged()
 
-    override val indexingPaused: Flow<Boolean> = dataStore.data.map {
-        readIndexingPaused(it)
+    override val indexingPaused: Flow<Boolean> = dataStore.data.map { prefs ->
+        val rawPaused = readIndexingPausedRaw(prefs)
+        val resumeAt = prefs[KEY_INDEXING_RESUME_AT]
+        val effective = IndexingPolicy.isEffectivelyPaused(rawPaused, resumeAt, System.currentTimeMillis())
+        if (rawPaused && !effective) {
+            scope.launch { resumeIndexingIfExpired() }
+        }
+        effective
     }.distinctUntilChanged()
 
     override val indexingSchedule: Flow<IndexingSchedule> = dataStore.data.map {
         readIndexingSchedule(it)
+    }.distinctUntilChanged()
+
+    override val indexingResumeMode: Flow<IndexingResumeMode> = dataStore.data.map {
+        readIndexingResumeMode(it)
+    }.distinctUntilChanged()
+
+    override val indexingResumeAtMillis: Flow<Long?> = dataStore.data.map { prefs ->
+        val rawPaused = readIndexingPausedRaw(prefs)
+        val resumeAt = prefs[KEY_INDEXING_RESUME_AT]
+        if (IndexingPolicy.isEffectivelyPaused(rawPaused, resumeAt, System.currentTimeMillis())) {
+            resumeAt
+        } else {
+            null
+        }
     }.distinctUntilChanged()
 
     override val slideshowSpeed: Flow<SlideshowSpeed> = dataStore.data.map {
@@ -238,13 +287,66 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setIndexingPaused(paused: Boolean) {
-        cachedIndexingPaused = paused
-        dataStore.edit { it[KEY_INDEXING_PAUSED] = paused }
+        dataStore.edit { prefs ->
+            if (paused) {
+                val mode = readIndexingResumeMode(prefs)
+                val resumeAt = IndexingPolicy.computeResumeAtMillis(mode, ZonedDateTime.now())
+                prefs[KEY_INDEXING_PAUSED] = true
+                if (resumeAt != null) {
+                    prefs[KEY_INDEXING_RESUME_AT] = resumeAt
+                } else {
+                    prefs.remove(KEY_INDEXING_RESUME_AT)
+                }
+                cachedIndexingPaused = true
+                cachedIndexingResumeAt = resumeAt
+                cachedIndexingResumeAtLoaded = true
+            } else {
+                prefs[KEY_INDEXING_PAUSED] = false
+                prefs.remove(KEY_INDEXING_RESUME_AT)
+                cachedIndexingPaused = false
+                cachedIndexingResumeAt = null
+                cachedIndexingResumeAtLoaded = true
+            }
+        }
     }
 
     override suspend fun setIndexingSchedule(schedule: IndexingSchedule) {
         cachedIndexingSchedule = schedule
         dataStore.edit { it[KEY_INDEXING_SCHEDULE] = schedule.name }
+    }
+
+    override suspend fun setIndexingResumeMode(mode: IndexingResumeMode) {
+        cachedIndexingResumeMode = mode
+        dataStore.edit { prefs ->
+            prefs[KEY_INDEXING_RESUME_MODE] = mode.name
+            if (readIndexingPausedRaw(prefs)) {
+                val resumeAt = IndexingPolicy.computeResumeAtMillis(mode, ZonedDateTime.now())
+                if (resumeAt != null) {
+                    prefs[KEY_INDEXING_RESUME_AT] = resumeAt
+                } else {
+                    prefs.remove(KEY_INDEXING_RESUME_AT)
+                }
+                cachedIndexingResumeAt = resumeAt
+                cachedIndexingResumeAtLoaded = true
+            }
+        }
+    }
+
+    override suspend fun resumeIndexingIfExpired(nowMillis: Long): Boolean {
+        var didResume = false
+        dataStore.edit { prefs ->
+            val paused = readIndexingPausedRaw(prefs)
+            val resumeAt = prefs[KEY_INDEXING_RESUME_AT]
+            if (paused && resumeAt != null && nowMillis >= resumeAt) {
+                prefs[KEY_INDEXING_PAUSED] = false
+                prefs.remove(KEY_INDEXING_RESUME_AT)
+                cachedIndexingPaused = false
+                cachedIndexingResumeAt = null
+                cachedIndexingResumeAtLoaded = true
+                didResume = true
+            }
+        }
+        return didResume
     }
 
     override suspend fun setSlideshowSpeed(speed: SlideshowSpeed) {
@@ -325,12 +427,25 @@ class SettingsRepositoryImpl @Inject constructor(
             enabled
         }
 
-    override fun getIndexingPausedSync(): Boolean =
-        cachedIndexingPaused ?: runBlocking {
-            val paused = readIndexingPaused(dataStore.data.first())
+    override fun getIndexingPausedSync(): Boolean {
+        val rawPaused = cachedIndexingPaused ?: runBlocking {
+            val prefs = dataStore.data.first()
+            val paused = readIndexingPausedRaw(prefs)
             cachedIndexingPaused = paused
+            cachedIndexingResumeAt = prefs[KEY_INDEXING_RESUME_AT]
+            cachedIndexingResumeAtLoaded = true
             paused
         }
+        val resumeAt = getIndexingResumeAtMillisSync()
+        val effective = IndexingPolicy.isEffectivelyPaused(rawPaused, resumeAt, System.currentTimeMillis())
+        if (rawPaused && !effective) {
+            cachedIndexingPaused = false
+            cachedIndexingResumeAt = null
+            cachedIndexingResumeAtLoaded = true
+            scope.launch { resumeIndexingIfExpired() }
+        }
+        return effective
+    }
 
     override fun getIndexingScheduleSync(): IndexingSchedule =
         cachedIndexingSchedule ?: runBlocking {
@@ -338,6 +453,23 @@ class SettingsRepositoryImpl @Inject constructor(
             cachedIndexingSchedule = schedule
             schedule
         }
+
+    override fun getIndexingResumeModeSync(): IndexingResumeMode =
+        cachedIndexingResumeMode ?: runBlocking {
+            val mode = readIndexingResumeMode(dataStore.data.first())
+            cachedIndexingResumeMode = mode
+            mode
+        }
+
+    override fun getIndexingResumeAtMillisSync(): Long? {
+        if (cachedIndexingResumeAtLoaded) return cachedIndexingResumeAt
+        return runBlocking {
+            val resumeAt = dataStore.data.first()[KEY_INDEXING_RESUME_AT]
+            cachedIndexingResumeAt = resumeAt
+            cachedIndexingResumeAtLoaded = true
+            resumeAt
+        }
+    }
 
     override fun getTimelineZoomSync(): TimelineZoom =
         cachedTimelineZoom ?: runBlocking {

@@ -47,6 +47,7 @@ class ScanWorker(
     override suspend fun doWork(): Result {
         val deps = EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java)
         val settings = deps.settingsRepository()
+        settings.resumeIndexingIfExpired(System.currentTimeMillis())
         if (settings.getIndexingPausedSync()) {
             Log.i(TAG, "ScanWorker skipped: indexing is paused")
             return Result.success()

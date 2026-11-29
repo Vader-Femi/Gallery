@@ -3,6 +3,7 @@ package com.femi.gallery.domain.repository
 import com.femi.gallery.domain.clip.ClipNormalization
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.domain.model.SlideshowSpeed
+import com.femi.gallery.domain.scan.IndexingResumeMode
 import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.pictures.TimelineZoom
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +15,8 @@ interface SettingsRepository {
     val playAudioInBackground: Flow<Boolean>
     val indexingPaused: Flow<Boolean>
     val indexingSchedule: Flow<IndexingSchedule>
+    val indexingResumeMode: Flow<IndexingResumeMode>
+    val indexingResumeAtMillis: Flow<Long?>
     val slideshowSpeed: Flow<SlideshowSpeed>
     val slideshowShuffle: Flow<Boolean>
     val slideshowMusicEnabled: Flow<Boolean>
@@ -37,6 +40,8 @@ interface SettingsRepository {
     suspend fun setPlayAudioInBackground(enabled: Boolean)
     suspend fun setIndexingPaused(paused: Boolean)
     suspend fun setIndexingSchedule(schedule: IndexingSchedule)
+    suspend fun setIndexingResumeMode(mode: IndexingResumeMode)
+    suspend fun resumeIndexingIfExpired(nowMillis: Long = System.currentTimeMillis()): Boolean
     suspend fun setSlideshowSpeed(speed: SlideshowSpeed)
     suspend fun setSlideshowShuffle(enabled: Boolean)
     suspend fun setSlideshowMusicEnabled(enabled: Boolean)
@@ -57,6 +62,8 @@ interface SettingsRepository {
     fun getSemanticSearchSync(): Boolean
     fun getIndexingPausedSync(): Boolean
     fun getIndexingScheduleSync(): IndexingSchedule
+    fun getIndexingResumeModeSync(): IndexingResumeMode
+    fun getIndexingResumeAtMillisSync(): Long?
     fun getTimelineZoomSync(): TimelineZoom
     fun getClipNormalizationSync(): ClipNormalization
     fun getPlayAudioInBackgroundSync(): Boolean

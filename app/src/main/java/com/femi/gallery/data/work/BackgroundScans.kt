@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit
 object BackgroundScans {
     private const val NOW = "library-scan-now"
     private const val DAILY = "library-scan-daily"
+    private const val RESUME = "library-scan-resume"
 
     fun isDeviceCharging(context: Context): Boolean {
         val batteryIntent = context.applicationContext.registerReceiver(
@@ -65,8 +66,23 @@ object BackgroundScans {
         if (repo.getIndexingPausedSync()) {
             work.cancelUniqueWork(NOW)
             work.cancelUniqueWork(DAILY)
+            val resumeAt = repo.getIndexingResumeAtMillisSync()
+            if (resumeAt != null) {
+                val delayMs = (resumeAt - System.currentTimeMillis()).coerceAtLeast(0L)
+                work.enqueueUniqueWork(
+                    RESUME,
+                    ExistingWorkPolicy.REPLACE,
+                    OneTimeWorkRequestBuilder<ResumeIndexingWorker>()
+                        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                        .build(),
+                )
+            } else {
+                work.cancelUniqueWork(RESUME)
+            }
             return
         }
+
+        work.cancelUniqueWork(RESUME)
 
         val schedule = repo.getIndexingScheduleSync()
         val constraints = Constraints.Builder()

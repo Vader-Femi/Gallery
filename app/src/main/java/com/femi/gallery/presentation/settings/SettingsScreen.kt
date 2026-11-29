@@ -1,14 +1,19 @@
 package com.femi.gallery.presentation.settings
 
 import android.net.Uri
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.Context
 import android.content.ActivityNotFoundException
-import androidx.compose.animation.AnimatedVisibility
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +24,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,9 +35,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Brightness6
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -44,6 +48,7 @@ import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,9 +61,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,17 +81,20 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.core.content.ContextCompat
-import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.R
+import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
+import com.femi.gallery.domain.scan.IndexingLiveState
+import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingResumeMode
 import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
@@ -102,6 +111,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.femi.gallery.presentation.common.springyPress
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Date
+import kotlin.time.Duration.Companion.seconds
 
 private data class LanguageOption(
     val tag: String,
@@ -163,6 +179,30 @@ private val indexingScheduleOptions = listOf(
     ),
 )
 
+private data class IndexingResumeOption(
+    val mode: IndexingResumeMode,
+    val nameRes: Int,
+    val summaryRes: Int,
+)
+
+private val indexingResumeOptions = listOf(
+    IndexingResumeOption(
+        IndexingResumeMode.UntilITurnItOn,
+        R.string.settings_indexing_resume_manual,
+        R.string.settings_indexing_resume_manual_summary,
+    ),
+    IndexingResumeOption(
+        IndexingResumeMode.AtTenPm,
+        R.string.settings_indexing_resume_ten_pm,
+        R.string.settings_indexing_resume_ten_pm_summary,
+    ),
+    IndexingResumeOption(
+        IndexingResumeMode.In24Hours,
+        R.string.settings_indexing_resume_24h,
+        R.string.settings_indexing_resume_24h_summary,
+    ),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -184,7 +224,59 @@ fun SettingsScreen(
     val muteEnabled by viewModel.muteVideos.collectAsStateWithLifecycle()
     val indexingPaused by viewModel.indexingPaused.collectAsStateWithLifecycle()
     val indexingSchedule by viewModel.indexingSchedule.collectAsStateWithLifecycle()
+    val indexingResumeMode by viewModel.indexingResumeMode.collectAsStateWithLifecycle()
+    val indexingResumeAtMillis by viewModel.indexingResumeAtMillis.collectAsStateWithLifecycle()
+    val liveScanProgress by viewModel.liveScanProgress.collectAsStateWithLifecycle()
     var indexingScheduleExpanded by remember { mutableStateOf(false) }
+    var indexingResumeExpanded by remember { mutableStateOf(false) }
+    var isCharging by remember { mutableStateOf(BackgroundScans.isDeviceCharging(context)) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL ||
+                    plugged != 0
+            }
+        }
+        val sticky = ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        if (sticky != null) {
+            val status = sticky.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL ||
+                plugged != 0
+        }
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    LaunchedEffect(indexingPaused, indexingResumeAtMillis) {
+        nowMillis = System.currentTimeMillis()
+        viewModel.checkIndexingAutoResume()
+        while (true) {
+            val resumeAt = indexingResumeAtMillis
+            val waitSeconds = if (indexingPaused && resumeAt != null && resumeAt > nowMillis) {
+                val remainingMs = (resumeAt - nowMillis).coerceAtLeast(1_000L)
+                minOf(15_000L, remainingMs)
+            } else {
+                15_000L
+            }
+            delay((waitSeconds / 1_000L).coerceAtLeast(1L).seconds)
+            nowMillis = System.currentTimeMillis()
+            if (indexingPaused && resumeAt != null && nowMillis >= resumeAt) {
+                viewModel.checkIndexingAutoResume()
+            }
+        }
+    }
+
     val faceRecognition by viewModel.faceRecognition.collectAsStateWithLifecycle()
     val privateSharing by viewModel.privateSharing.collectAsStateWithLifecycle()
     val expressiveHaptics by viewModel.expressiveHaptics.collectAsStateWithLifecycle()
@@ -203,6 +295,8 @@ fun SettingsScreen(
 
     val haptic = LocalHapticFeedback.current
     val toggleIndexingPaused: (Boolean) -> Unit = { paused ->
+        indexingScheduleExpanded = false
+        indexingResumeExpanded = false
         haptic.performHapticFeedback(if (paused) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
         viewModel.setIndexingPaused(paused)
         if (!paused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -449,10 +543,50 @@ fun SettingsScreen(
             SettingsGroup(title = stringResource(R.string.settings_group_indexing)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     val selectedSchedule = indexingScheduleOptions.find { it.schedule == indexingSchedule }
-                        ?: indexingScheduleOptions.first()
+                        ?: indexingScheduleOptions.last()
                     val selectedScheduleName = stringResource(selectedSchedule.nameRes)
+                    val selectedResume = indexingResumeOptions.find { it.mode == indexingResumeMode }
+                        ?: indexingResumeOptions.first()
+                    val selectedResumeName = stringResource(selectedResume.nameRes)
 
-                    // Pause switch + schedule dropdown (remembers the chosen schedule while paused)
+                    val liveState = IndexingPolicy.liveState(
+                        paused = indexingPaused,
+                        resumeAtMillis = indexingResumeAtMillis,
+                        nowEpochMillis = nowMillis,
+                        schedule = indexingSchedule,
+                        isCharging = isCharging,
+                        isAnyScanRunning = liveScanProgress.isRunning,
+                        nowTime = LocalTime.now(),
+                    )
+                    val statusText = when (liveState) {
+                        IndexingLiveState.PausedUntilManual ->
+                            stringResource(R.string.settings_indexing_status_paused_manual)
+                        IndexingLiveState.PausedUntilTime -> {
+                            val formattedTime = indexingResumeAtMillis?.let { formatResumeTime(context, it, nowMillis) }.orEmpty()
+                            stringResource(R.string.settings_indexing_status_paused_until, formattedTime)
+                        }
+                        IndexingLiveState.IndexingNow -> {
+                            if (liveScanProgress.total > 0) {
+                                stringResource(
+                                    R.string.settings_indexing_status_running_progress,
+                                    liveScanProgress.scanned,
+                                    liveScanProgress.total,
+                                )
+                            } else {
+                                stringResource(R.string.settings_indexing_status_running)
+                            }
+                        }
+                        IndexingLiveState.Active ->
+                            stringResource(R.string.settings_indexing_status_active)
+                        IndexingLiveState.WaitingForCharger ->
+                            stringResource(R.string.settings_indexing_status_waiting_charger)
+                        IndexingLiveState.WaitingForNight ->
+                            stringResource(R.string.settings_indexing_status_waiting_night)
+                        IndexingLiveState.WaitingForNightAndCharger ->
+                            stringResource(R.string.settings_indexing_status_waiting_night_charger)
+                    }
+
+                    // Pause switch + live status + schedule/auto-resume dropdown
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -460,36 +594,73 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { toggleIndexingPaused(!indexingPaused) }
                                     .padding(20.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                SettingCardHeader(
-                                    icon = Icons.Outlined.PauseCircle,
-                                    title = stringResource(R.string.settings_indexing_pause),
-                                    summary = stringResource(R.string.settings_indexing_pause_summary),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Switch(
-                                    checked = indexingPaused,
-                                    onCheckedChange = { toggleIndexingPaused(it) },
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    SettingCardHeader(
+                                        icon = Icons.Outlined.PauseCircle,
+                                        title = stringResource(R.string.settings_indexing_pause),
+                                        summary = stringResource(R.string.settings_indexing_pause_summary),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = indexingPaused,
+                                        onCheckedChange = { toggleIndexingPaused(it) },
+                                    )
+                                }
+
+                                IndexingStatusPill(
+                                    liveState = liveState,
+                                    text = statusText,
                                 )
                             }
 
-                            AnimatedVisibility(
-                                visible = !indexingPaused,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut(),
-                            ) {
-                                Column {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 20.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                                    )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                            )
+
+                            AnimatedContent(
+                                targetState = indexingPaused,
+                                transitionSpec = {
+                                    (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically())
+                                },
+                                label = "indexingCardMode",
+                            ) { paused ->
+                                if (paused) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    ) {
+                                        SettingCardHeader(
+                                            icon = Icons.Outlined.Schedule,
+                                            title = stringResource(R.string.settings_indexing_resume),
+                                            summary = stringResource(selectedResume.summaryRes),
+                                        )
+                                        SettingDropdown(
+                                            selectedName = selectedResumeName,
+                                            expanded = indexingResumeExpanded,
+                                            onExpandedChange = { indexingResumeExpanded = it },
+                                            items = indexingResumeOptions.map { stringResource(it.nameRes) },
+                                            onItemSelected = { index ->
+                                                val option = indexingResumeOptions[index]
+                                                indexingResumeExpanded = false
+                                                viewModel.setIndexingResumeMode(option.mode)
+                                            },
+                                        )
+                                    }
+                                } else {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -830,5 +1001,75 @@ fun SettingActionCard(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+@Composable
+private fun IndexingStatusPill(
+    liveState: IndexingLiveState,
+    text: String,
+) {
+    val (containerColor, contentColor, icon) = when (liveState) {
+        IndexingLiveState.IndexingNow -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Outlined.Sync,
+        )
+        IndexingLiveState.Active -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            Icons.Outlined.CheckCircle,
+        )
+        IndexingLiveState.PausedUntilManual, IndexingLiveState.PausedUntilTime -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.PauseCircle,
+        )
+        IndexingLiveState.WaitingForCharger -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.BatteryChargingFull,
+        )
+        IndexingLiveState.WaitingForNight, IndexingLiveState.WaitingForNightAndCharger -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.Schedule,
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor,
+            )
+        }
+    }
+}
+
+private fun formatResumeTime(context: Context, resumeAtMillis: Long, nowMillis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val targetDate = Instant.ofEpochMilli(resumeAtMillis).atZone(zone).toLocalDate()
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val timeText = DateFormat.getTimeFormat(context).format(Date(resumeAtMillis))
+    return when (targetDate) {
+        today -> context.getString(R.string.settings_indexing_time_today, timeText)
+        today.plusDays(1) -> context.getString(R.string.settings_indexing_time_tomorrow, timeText)
+        else -> "${DateFormat.getMediumDateFormat(context).format(Date(resumeAtMillis))}, $timeText"
     }
 }
