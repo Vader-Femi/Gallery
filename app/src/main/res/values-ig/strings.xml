@@ -543,4 +543,28 @@
     <string name="settings_support_summary">Gallery bụ n\'efu. Ọ bụrụ na ọ masịrị gị, ị nwere ike igosi ịhụnanya. Nke a na-emepe peeji na brawza gị (ngwa ahụ n\'onwe ya anaghị eji ịntanetị).</string>
     <string name="settings_expressive_haptics">Jijiji mmetụ aka</string>
     <string name="settings_expressive_haptics_summary">Obere jijiji mgbe ị na-ahọrọ, na-adọkpụ ma ọ bụ na-agbanwe ihe. Gbanyụọ iji chekwaa obere batrị.</string>
+
+    <string name="share_large_title">Kekọrịta ihe %1$d?</string>
+    <string name="share_large_message">Ikekọrịta ihe karịrị %1$d n\'otu oge nwere ike ime ka menu nkekọrịta kwụsị. Ị nwere ike ijikọ ha n\'ime faịlụ ZIP ma ọ bụ kekọrịta ha %1$d n\'otu oge.</string>
+    <string name="share_large_zip">Kekọrịta dị ka ZIP</string>
+    <string name="share_large_batches">100 n\'otu oge</string>
+    <string name="share_zip_progress_title">Na-emepụta ZIP</string>
+    <string name="share_preparing_title">Na-akwado ikekọrịta</string>
+    <string name="share_batch_progress_title">Na-akwado otu %1$d nke %2$d</string>
+    <string name="share_batch_next_title">Ekekọrịtala otu %1$d nke %2$d</string>
+    <string name="share_batch_next_message">Kekọrịta ihe %1$d na-esote?</string>
+    <string name="share_batch_next_confirm">Kekọrịta nke ọzọ</string>
+    <string name="share_zip_failed">Enweghị ike ịmepụta faịlụ ZIP.</string>
+    <string name="progress_count">%1$d nke %2$d</string>
+    <string name="batch_progress_trash">Na-ebufe na nkata ahịhịa</string>
+    <string name="batch_progress_restore">Na-eweghachi ihe</string>
+    <string name="batch_progress_delete_forever">Na-ehichapụ kpamkpam</string>
+    <string name="batch_progress_favorite">Na-emelite ọkacha mmasị</string>
+    <string name="batch_progress_lock">Na-ebufe na folda akpọchiri</string>
+    <string name="batch_progress_unlock">Na-eweghachi site na folda akpọchiri</string>
+    <string name="batch_progress_delete_locked">Na-ehichapụ site na folda akpọchiri</string>
+    <string name="batch_progress_move">Na-ebugharị ihe</string>
+    <string name="batch_progress_copy">Na-edepụtaghachi ihe</string>
+    <string name="batch_progress_rename">Na-agbanwe aha albọm</string>
+    <string name="batch_progress_preparing">Na-akwado…</string>
 </resources>

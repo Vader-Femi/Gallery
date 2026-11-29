@@ -544,4 +544,28 @@
     <string name="settings_support_summary">Gallery kyauta ne. Idan kana son sa, za ka iya nuna soyayya. Wannan yana buɗe shafi a cikin burauzarka (manhajar kanta ba ta amfani da intanet).</string>
     <string name="settings_expressive_haptics">Girgizar taɓawa</string>
     <string name="settings_expressive_haptics_summary">Ƙananan girgiza yayin da kake zaɓa, ja ko kunna abubuwa. Kashe domin adana ɗan baturi.</string>
+
+    <string name="share_large_title">A raba abubuwa %1$d?</string>
+    <string name="share_large_message">Raba abubuwa fiye da %1$d a lokaci guda na iya daskare menu na raba. Za ka iya haɗa su cikin fayil ɗin ZIP ko ka raba su %1$d a lokaci guda.</string>
+    <string name="share_large_zip">Raba a matsayin ZIP</string>
+    <string name="share_large_batches">100 a lokaci guda</string>
+    <string name="share_zip_progress_title">Ana ƙirƙirar ZIP</string>
+    <string name="share_preparing_title">Ana shirya rabawa</string>
+    <string name="share_batch_progress_title">Ana shirya rukuni na %1$d cikin %2$d</string>
+    <string name="share_batch_next_title">An raba rukuni na %1$d cikin %2$d</string>
+    <string name="share_batch_next_message">A raba abubuwa %1$d na gaba?</string>
+    <string name="share_batch_next_confirm">Raba na gaba</string>
+    <string name="share_zip_failed">Ba a iya ƙirƙirar fayil ɗin ZIP ba.</string>
+    <string name="progress_count">%1$d cikin %2$d</string>
+    <string name="batch_progress_trash">Ana matsawa zuwa kwandon shara</string>
+    <string name="batch_progress_restore">Ana dawo da abubuwa</string>
+    <string name="batch_progress_delete_forever">Ana gogewa har abada</string>
+    <string name="batch_progress_favorite">Ana sabunta waɗanda aka fi so</string>
+    <string name="batch_progress_lock">Ana matsawa zuwa jakar Kulle</string>
+    <string name="batch_progress_unlock">Ana dawo da su daga jakar Kulle</string>
+    <string name="batch_progress_delete_locked">Ana gogewa daga jakar Kulle</string>
+    <string name="batch_progress_move">Ana matsar da abubuwa</string>
+    <string name="batch_progress_copy">Ana kwafin abubuwa</string>
+    <string name="batch_progress_rename">Ana sake sunan albam</string>
+    <string name="batch_progress_preparing">Ana shiryawa…</string>
 </resources>

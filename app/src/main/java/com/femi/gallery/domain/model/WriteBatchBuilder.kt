@@ -108,5 +108,7 @@ class WriteChunkQueue<T>(
         return pendingRequests.isNotEmpty() || remainingChunks.isNotEmpty()
     }
 
+    val approvedCount: Int get() = approvedUris.size
+
     fun approved(): List<String> = approvedUris.toList()
 }

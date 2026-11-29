@@ -543,4 +543,28 @@
     <string name="settings_support_summary">Gallery na free. If you like am, you fit show love. This one go open one page for your browser (the app itself no dey use internet).</string>
     <string name="settings_expressive_haptics">Touch vibration</string>
     <string name="settings_expressive_haptics_summary">Small tap and vibration when you dey select, swipe or switch things. Off am to save small battery.</string>
+
+    <string name="share_large_title">Share %1$d items?</string>
+    <string name="share_large_message">If you share pass %1$d items at once, e fit hang di phone share menu. You fit pack dem inside one ZIP file or share dem %1$d at a time.</string>
+    <string name="share_large_zip">Share as ZIP</string>
+    <string name="share_large_batches">100 at a time</string>
+    <string name="share_zip_progress_title">Dey create ZIP</string>
+    <string name="share_preparing_title">Dey prepare to share</string>
+    <string name="share_batch_progress_title">Dey prepare batch %1$d of %2$d</string>
+    <string name="share_batch_next_title">Batch %1$d of %2$d don share</string>
+    <string name="share_batch_next_message">Share di next %1$d items?</string>
+    <string name="share_batch_next_confirm">Share next</string>
+    <string name="share_zip_failed">E no fit create di ZIP file.</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <string name="batch_progress_trash">Dey move go trash</string>
+    <string name="batch_progress_restore">Dey bring items back</string>
+    <string name="batch_progress_delete_forever">Dey delete forever</string>
+    <string name="batch_progress_favorite">Dey update favorites</string>
+    <string name="batch_progress_lock">Dey move go Locked folder</string>
+    <string name="batch_progress_unlock">Dey bring out from Locked folder</string>
+    <string name="batch_progress_delete_locked">Dey delete from Locked folder</string>
+    <string name="batch_progress_move">Dey move items</string>
+    <string name="batch_progress_copy">Dey copy items</string>
+    <string name="batch_progress_rename">Dey rename album</string>
+    <string name="batch_progress_preparing">Dey prepare…</string>
 </resources>

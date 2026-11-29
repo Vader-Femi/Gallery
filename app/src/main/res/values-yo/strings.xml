@@ -543,4 +543,28 @@
     <string name="settings_support_summary">Gallery jẹ ọfẹ. Ti o ba fẹran rẹ, o le fi ifẹ han. Eyi ṣii oju-iwe kan ninu aṣawakiri rẹ (ohun elo naa funrarẹ ko lo intanẹẹti).</string>
     <string name="settings_expressive_haptics">Gbigbọn ifọwọkan</string>
     <string name="settings_expressive_haptics_summary">Awọn gbigbọn kekere nigbati o ba yan, ra tabi yi nkan pada. Pa a lati fi batiri pamọ diẹ.</string>
+
+    <string name="share_large_title">Ṣé o fẹ́ pín nǹkan %1$d?</string>
+    <string name="share_large_message">Pínpín nǹkan tó ju %1$d lọ lẹ́ẹ̀kan ṣoṣo lè mú kí àtòjọ pínpín ètò dúró. O lè dì wọ́n pọ̀ sínú fáìlì ZIP kan tàbí kí o pín wọn ní %1$d lẹ́ẹ̀kan.</string>
+    <string name="share_large_zip">Pín gẹ́gẹ́ bí ZIP</string>
+    <string name="share_large_batches">100 lẹ́ẹ̀kan</string>
+    <string name="share_zip_progress_title">Ń ṣẹ̀dá ZIP</string>
+    <string name="share_preparing_title">Ń múra láti pín</string>
+    <string name="share_batch_progress_title">Ń múra ìpele %1$d nínú %2$d</string>
+    <string name="share_batch_next_title">A ti pín ìpele %1$d nínú %2$d</string>
+    <string name="share_batch_next_message">Ṣé kí a pín nǹkan %1$d tó kàn?</string>
+    <string name="share_batch_next_confirm">Pín èyí tó kàn</string>
+    <string name="share_zip_failed">Kò ṣeé ṣẹ̀dá fáìlì ZIP náà.</string>
+    <string name="progress_count">%1$d nínú %2$d</string>
+    <string name="batch_progress_trash">Ń gbé lọ sí àpò ìdọ̀tí</string>
+    <string name="batch_progress_restore">Ń dá àwọn nǹkan padà</string>
+    <string name="batch_progress_delete_forever">Ń pa rẹ́ títí láé</string>
+    <string name="batch_progress_favorite">Ń ṣe àtúnṣe àwọn àyànfẹ́</string>
+    <string name="batch_progress_lock">Ń gbé lọ sí àpò tí a tì</string>
+    <string name="batch_progress_unlock">Ń dá padà láti àpò tí a tì</string>
+    <string name="batch_progress_delete_locked">Ń pa rẹ́ láti àpò tí a tì</string>
+    <string name="batch_progress_move">Ń gbé àwọn nǹkan</string>
+    <string name="batch_progress_copy">Ń ṣe ẹ̀dà àwọn nǹkan</string>
+    <string name="batch_progress_rename">Ń yí orúkọ álíbọ̀ọ̀mù padà</string>
+    <string name="batch_progress_preparing">Ń múra…</string>
 </resources>

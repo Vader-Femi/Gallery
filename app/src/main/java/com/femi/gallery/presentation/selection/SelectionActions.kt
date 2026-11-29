@@ -1,7 +1,6 @@
 package com.femi.gallery.presentation.selection
 
 import android.content.Context
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -16,12 +15,9 @@ import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import com.femi.gallery.R
-import com.femi.gallery.presentation.common.shareUris
 import com.femi.gallery.presentation.locked.BiometricAuth
 
 /** Share, favorite and move-to-trash, for photos in the library or a normal album. */
@@ -32,7 +28,6 @@ fun libraryActions(
     controller: MediaSelectionController,
 ): List<SelectionAction> {
     val allFavorite = state.selected.values.let { refs -> refs.isNotEmpty() && refs.all { it.isFavorite } }
-    val latestSelected by rememberUpdatedState(state.selected)
 
     val shareLabel = stringResource(R.string.action_share)
     val favoriteLabel = stringResource(R.string.action_favorite)
@@ -40,11 +35,9 @@ fun libraryActions(
     val deleteLabel = stringResource(R.string.action_delete)
     val infoLabel = stringResource(R.string.viewer_info)
 
-    return remember(allFavorite, context, controller) {
+    return remember(allFavorite, controller) {
         listOf(
-            SelectionAction(Icons.Outlined.Share, shareLabel) {
-                shareUris(context, latestSelected.values.map { Uri.parse(it.uri) })
-            },
+            SelectionAction(Icons.Outlined.Share, shareLabel, controller::shareSelected),
             SelectionAction(
                 icon = if (allFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                 label = if (allFavorite) unfavoriteLabel else favoriteLabel,

@@ -546,5 +546,29 @@
     <string name="settings_support_summary">Gallery is free. If you like it, you can show some love. This opens a page in your browser (the app itself stays offline).</string>
     <string name="settings_expressive_haptics">Expressive haptics</string>
     <string name="settings_expressive_haptics_summary">Little taps and ticks as you select, swipe and switch things. Turn off to save a little battery.</string>
+
+    <string name="share_large_title">Share %1$d items?</string>
+    <string name="share_large_message">Sharing more than %1$d items at once can freeze the system share menu. You can bundle them into a ZIP file or share them %1$d at a time.</string>
+    <string name="share_large_zip">Share as ZIP</string>
+    <string name="share_large_batches">100 at a time</string>
+    <string name="share_zip_progress_title">Creating ZIP</string>
+    <string name="share_preparing_title">Preparing to share</string>
+    <string name="share_batch_progress_title">Preparing batch %1$d of %2$d</string>
+    <string name="share_batch_next_title">Batch %1$d of %2$d shared</string>
+    <string name="share_batch_next_message">Share the next %1$d items?</string>
+    <string name="share_batch_next_confirm">Share next</string>
+    <string name="share_zip_failed">Couldn\'t create the ZIP file.</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <string name="batch_progress_trash">Moving to recycle bin</string>
+    <string name="batch_progress_restore">Restoring items</string>
+    <string name="batch_progress_delete_forever">Deleting permanently</string>
+    <string name="batch_progress_favorite">Updating favorites</string>
+    <string name="batch_progress_lock">Moving to Locked folder</string>
+    <string name="batch_progress_unlock">Restoring from Locked folder</string>
+    <string name="batch_progress_delete_locked">Deleting from Locked folder</string>
+    <string name="batch_progress_move">Moving items</string>
+    <string name="batch_progress_copy">Copying items</string>
+    <string name="batch_progress_rename">Renaming album</string>
+    <string name="batch_progress_preparing">Preparing…</string>
 </resources>
 

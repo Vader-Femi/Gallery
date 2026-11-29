@@ -33,7 +33,10 @@ import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Collections
 import javax.inject.Inject
 
@@ -76,12 +80,22 @@ class WriteOutcome(
     val callOnSuccess: Boolean,
 )
 
+/** Progress of an in-flight batch write/delete/lock/move/copy operation. */
+data class BatchProgress(
+    val kind: WriteKind,
+    val done: Int = 0,
+    val total: Int = 0,
+    val cancellable: Boolean = true,
+)
+
 /**
  * Drives a multi-chunk write operation one chunk at a time so huge selections (or emptying a
  * massive recycle bin) show the first dialog immediately and recover cleanly from partial
  * cancellations or Binder size errors.
  */
 interface WriteStepper {
+    val totalCount: Int
+    val approvedCount: Int
     suspend fun next(): WriteRequest?
     fun onApproved()
     fun onLaunchFailed(): Boolean
@@ -103,6 +117,9 @@ private class ChunkedWriteStepper(
         },
     )
     private var finished = false
+
+    override val totalCount: Int = uris.size
+    override val approvedCount: Int get() = queue.approvedCount
 
     override suspend fun next(): WriteRequest? = queue.next()?.request
 
@@ -182,6 +199,15 @@ class MediaSelectionController(
     /** True while a batch write/delete operation is preparing or awaiting user confirmation. */
     val isBusy: StateFlow<Boolean> = _busy.asStateFlow()
 
+    private val _writeProgress = MutableStateFlow<BatchProgress?>(null)
+    /** Progress while preparing or finalizing a batch write/delete/move/copy/lock operation. */
+    val writeProgress: StateFlow<BatchProgress?> = _writeProgress.asStateFlow()
+    private var activeWriteJob: Job? = null
+
+    private val _shareRequest = MutableStateFlow<List<String>?>(null)
+    /** Set when the user requests to share the current selection. */
+    val shareRequest: StateFlow<List<String>?> = _shareRequest.asStateFlow()
+
     fun begin(ref: MediaRef) = selection.begin(ref)
 
     fun toggle(ref: MediaRef) = selection.toggle(ref)
@@ -201,12 +227,26 @@ class MediaSelectionController(
 
     fun clear() {
         hideDetails()
+        _shareRequest.value = null
         selectAllJob?.cancel()
         selectAllJob = null
         sectionJobs.toList().forEach { it.cancel() }
         sectionJobs.clear()
         inFlightSections.clear()
         selection.clear()
+    }
+
+    fun shareSelected() {
+        val uris = state.value.selected.values.map { it.uri }
+        if (uris.isNotEmpty()) _shareRequest.value = uris
+    }
+
+    fun dismissShareRequest() {
+        _shareRequest.value = null
+    }
+
+    fun cancelActiveWrite() {
+        activeWriteJob?.cancel()
     }
 
     fun showSelectedDetails() {
@@ -320,7 +360,7 @@ class MediaSelectionController(
     fun moveTo(refs: Collection<MediaRef>, relativePath: String) {
         if (refs.isEmpty()) return
         val uris = refs.map { it.uri }
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(WriteKind.Move, 0, uris.size)) {
             sendSteppedWrite(
                 kind = WriteKind.Move,
                 uris = uris,
@@ -328,7 +368,7 @@ class MediaSelectionController(
                 onComplete = { approved, cancelled ->
                     when {
                         approved.isNotEmpty() -> {
-                            val moved = moveMedia(approved, relativePath)
+                            val moved = moveInChunks(approved, relativePath, WriteKind.Moved)
                             if (moved > 0) WriteOutcome(WriteKind.Moved, moved, showToast = true, callOnSuccess = true)
                             else WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
                         }
@@ -343,8 +383,16 @@ class MediaSelectionController(
     fun copyTo(refs: Collection<MediaRef>, relativePath: String) {
         if (refs.isEmpty()) return
         val uris = refs.map { it.uri }
-        launchBusyWrite {
-            reportMove(WriteKind.Copied, copyMedia(uris, relativePath))
+        launchBusyWrite(BatchProgress(WriteKind.Copied, 0, uris.size)) {
+            var copied = 0
+            var done = 0
+            for (chunk in uris.chunked(PROGRESS_CHUNK_SIZE)) {
+                currentCoroutineContext().ensureActive()
+                copied += copyMedia(chunk, relativePath)
+                done += chunk.size
+                _writeProgress.value = BatchProgress(WriteKind.Copied, done, uris.size)
+            }
+            reportMove(WriteKind.Copied, copied)
             false
         }
     }
@@ -361,7 +409,7 @@ class MediaSelectionController(
         }
         val newPath = AlbumPaths.renamed(album.relativePath, name)
         if (newPath == album.relativePath) return
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(WriteKind.Renamed)) {
             val uris = getAllRefs(album.bucketId).map { it.uri }
             if (uris.isEmpty()) return@launchBusyWrite false
             sendSteppedWrite(
@@ -371,7 +419,7 @@ class MediaSelectionController(
                 onComplete = { approved, cancelled ->
                     when {
                         !cancelled && approved.isNotEmpty() -> {
-                            val moved = moveMedia(approved, newPath)
+                            val moved = moveInChunks(approved, newPath, WriteKind.Renamed)
                             if (moved > 0) WriteOutcome(WriteKind.Renamed, moved, showToast = true, callOnSuccess = true)
                             else WriteOutcome(WriteKind.Failed, 0, showToast = true, callOnSuccess = false)
                         }
@@ -383,6 +431,22 @@ class MediaSelectionController(
         }
     }
 
+    private suspend fun moveInChunks(
+        uris: List<String>,
+        relativePath: String,
+        kind: WriteKind,
+    ): Int {
+        var moved = 0
+        var done = 0
+        _writeProgress.value = BatchProgress(kind, 0, uris.size, cancellable = false)
+        for (chunk in uris.chunked(PROGRESS_CHUNK_SIZE)) {
+            moved += moveMedia(chunk, relativePath)
+            done += chunk.size
+            _writeProgress.value = BatchProgress(kind, done, uris.size, cancellable = false)
+        }
+        return moved
+    }
+
     private suspend fun reportMove(kind: WriteKind, count: Int) {
         channel.send(WriteBatch(if (count > 0) kind else WriteKind.Failed, count, emptyList()))
     }
@@ -390,7 +454,7 @@ class MediaSelectionController(
     fun trash(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val uris = refs.map { it.uri }
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(WriteKind.Trash, 0, uris.size)) {
             sendSteppedWrite(WriteKind.Trash, uris, buildRequests = { requestTrash(it, true) })
         }
     }
@@ -399,7 +463,7 @@ class MediaSelectionController(
     fun restore(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val uris = refs.map { it.uri }
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(WriteKind.Restore, 0, uris.size)) {
             sendSteppedWrite(WriteKind.Restore, uris, buildRequests = { requestTrash(it, false) })
         }
     }
@@ -408,14 +472,14 @@ class MediaSelectionController(
     fun deleteForever(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val uris = refs.map { it.uri }
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(WriteKind.DeleteForever, 0, uris.size)) {
             sendSteppedWrite(WriteKind.DeleteForever, uris, buildRequests = { requestDelete(it) })
         }
     }
 
     /** Permanently deletes everything currently in the recycle bin. */
     fun emptyBin() {
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(WriteKind.DeleteForever)) {
             val refs = getAllRefs(SpecialAlbums.TRASH)
             if (refs.isEmpty()) return@launchBusyWrite false
             sendSteppedWrite(WriteKind.DeleteForever, refs.map { it.uri }, buildRequests = { requestDelete(it) })
@@ -430,8 +494,24 @@ class MediaSelectionController(
     fun lock(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val uris = refs.map { it.uri }
-        launchBusyWrite {
-            val copies = lockMedia(uris)
+        launchBusyWrite(BatchProgress(WriteKind.Lock, 0, uris.size)) {
+            val copies = ArrayList<com.femi.gallery.domain.model.LockedCopy>(uris.size)
+            try {
+                var done = 0
+                for (chunk in uris.chunked(PROGRESS_CHUNK_SIZE)) {
+                    currentCoroutineContext().ensureActive()
+                    copies.addAll(lockMedia(chunk))
+                    done += chunk.size
+                    _writeProgress.value = BatchProgress(WriteKind.Lock, done, uris.size)
+                }
+            } catch (e: CancellationException) {
+                if (copies.isNotEmpty()) {
+                    withContext(NonCancellable) {
+                        deleteLockedMedia(copies.map { it.lockedId })
+                    }
+                }
+                throw e
+            }
             if (copies.isEmpty()) {
                 channel.send(WriteBatch(WriteKind.Failed, refs.size, emptyList()))
                 return@launchBusyWrite false
@@ -443,6 +523,7 @@ class MediaSelectionController(
                 onComplete = { approved, cancelled ->
                     val orphanedCopies = LockedCopies.orphanedIds(copies, approved)
                     if (orphanedCopies.isNotEmpty()) {
+                        _writeProgress.value = BatchProgress(WriteKind.Lock, cancellable = false)
                         deleteLockedMedia(orphanedCopies)
                     }
                     when {
@@ -459,8 +540,15 @@ class MediaSelectionController(
     fun unlock(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val ids = refs.map { it.id }
-        launchBusyWrite {
-            val restored = unlockMedia(ids)
+        launchBusyWrite(BatchProgress(WriteKind.Unlock, 0, ids.size)) {
+            var restored = 0
+            var done = 0
+            for (chunk in ids.chunked(PROGRESS_CHUNK_SIZE)) {
+                currentCoroutineContext().ensureActive()
+                restored += unlockMedia(chunk)
+                done += chunk.size
+                _writeProgress.value = BatchProgress(WriteKind.Unlock, done, ids.size)
+            }
             val kind = if (restored > 0) WriteKind.Unlock else WriteKind.Failed
             channel.send(WriteBatch(kind, restored, emptyList()))
             false
@@ -471,8 +559,14 @@ class MediaSelectionController(
     fun deleteLocked(refs: Collection<MediaRef>) {
         if (refs.isEmpty()) return
         val ids = refs.map { it.id }
-        launchBusyWrite {
-            deleteLockedMedia(ids)
+        launchBusyWrite(BatchProgress(WriteKind.DeleteLocked, 0, ids.size)) {
+            var done = 0
+            for (chunk in ids.chunked(PROGRESS_CHUNK_SIZE)) {
+                currentCoroutineContext().ensureActive()
+                deleteLockedMedia(chunk)
+                done += chunk.size
+                _writeProgress.value = BatchProgress(WriteKind.DeleteLocked, done, ids.size)
+            }
             channel.send(WriteBatch(WriteKind.DeleteLocked, ids.size, emptyList()))
             false
         }
@@ -484,7 +578,7 @@ class MediaSelectionController(
         val makeFavorite = refs.any { !it.isFavorite }
         val kind = if (makeFavorite) WriteKind.Favorite else WriteKind.Unfavorite
         val uris = refs.map { it.uri }
-        launchBusyWrite {
+        launchBusyWrite(BatchProgress(kind, 0, uris.size)) {
             sendSteppedWrite(kind, uris, buildRequests = { requestFavorite(it, makeFavorite) })
         }
     }
@@ -521,10 +615,14 @@ class MediaSelectionController(
         }
     }
 
-    private fun launchBusyWrite(block: suspend () -> Boolean) {
+    private fun launchBusyWrite(
+        initialProgress: BatchProgress? = null,
+        block: suspend () -> Boolean,
+    ) {
         if (_busy.value) return
         _busy.value = true
-        scope.launch {
+        _writeProgress.value = initialProgress
+        activeWriteJob = scope.launch {
             var handedOff = false
             try {
                 handedOff = block()
@@ -533,7 +631,11 @@ class MediaSelectionController(
             } catch (_: Exception) {
                 channel.send(WriteBatch(WriteKind.Failed, 0, emptyList()))
             } finally {
-                if (!handedOff) _busy.value = false
+                activeWriteJob = null
+                if (!handedOff) {
+                    _writeProgress.value = null
+                    _busy.value = false
+                }
             }
         }
     }
@@ -550,13 +652,16 @@ class MediaSelectionController(
             }
         },
     ): Boolean {
+        _writeProgress.value = BatchProgress(kind, 0, uris.size)
         val stepper = ChunkedWriteStepper(
             uris = uris,
             buildRequests = buildRequests,
             onFinish = { approved, cancelled ->
                 try {
+                    _writeProgress.value = null
                     onComplete(approved, cancelled)
                 } finally {
+                    _writeProgress.value = null
                     _busy.value = false
                 }
             },
@@ -570,6 +675,10 @@ class MediaSelectionController(
             ),
         )
         return true
+    }
+
+    private companion object {
+        const val PROGRESS_CHUNK_SIZE = 20
     }
 }
 

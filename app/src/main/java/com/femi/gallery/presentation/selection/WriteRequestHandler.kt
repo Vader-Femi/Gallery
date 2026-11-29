@@ -18,8 +18,10 @@ import com.femi.gallery.R
 import com.femi.gallery.domain.model.WriteRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -31,9 +33,15 @@ import kotlinx.coroutines.withContext
 fun WriteRequestHandler(
     batches: Flow<WriteBatch>,
     onSuccess: () -> Unit,
+    onProgress: (BatchProgress?) -> Unit = {},
+    onSystemDialog: (Boolean) -> Unit = {},
+    onActiveBatchJob: (Job?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val latestOnSuccess by rememberUpdatedState(onSuccess)
+    val latestOnProgress by rememberUpdatedState(onProgress)
+    val latestOnSystemDialog by rememberUpdatedState(onSystemDialog)
+    val latestOnActiveBatchJob by rememberUpdatedState(onActiveBatchJob)
     var pendingResult by remember { mutableStateOf<CompletableDeferred<Int>?>(null) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -44,31 +52,43 @@ fun WriteRequestHandler(
     suspend fun launchAndAwait(request: WriteRequest): Int {
         val deferred = CompletableDeferred<Int>()
         pendingResult = deferred
+        latestOnSystemDialog(true)
         return try {
             launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
             deferred.await()
         } finally {
             if (pendingResult === deferred) pendingResult = null
+            latestOnSystemDialog(false)
         }
     }
 
     LaunchedEffect(batches) {
         batches.collect { batch ->
-            val stepper = batch.stepper
-            if (stepper != null) {
-                runSteppedBatch(
-                    context = context,
-                    stepper = stepper,
-                    launch = ::launchAndAwait,
-                    onSuccess = latestOnSuccess,
-                )
-            } else {
-                runStaticBatch(
-                    context = context,
-                    batch = batch,
-                    launch = ::launchAndAwait,
-                    onSuccess = latestOnSuccess,
-                )
+            val job = this@LaunchedEffect.launch {
+                val stepper = batch.stepper
+                if (stepper != null) {
+                    runSteppedBatch(
+                        context = context,
+                        kind = batch.kind,
+                        stepper = stepper,
+                        launch = ::launchAndAwait,
+                        onProgress = latestOnProgress,
+                        onSuccess = latestOnSuccess,
+                    )
+                } else {
+                    runStaticBatch(
+                        context = context,
+                        batch = batch,
+                        launch = ::launchAndAwait,
+                        onSuccess = latestOnSuccess,
+                    )
+                }
+            }
+            latestOnActiveBatchJob(job)
+            try {
+                job.join()
+            } finally {
+                latestOnActiveBatchJob(null)
             }
         }
     }
@@ -76,14 +96,17 @@ fun WriteRequestHandler(
 
 private suspend fun runSteppedBatch(
     context: Context,
+    kind: WriteKind,
     stepper: WriteStepper,
     launch: suspend (WriteRequest) -> Int,
+    onProgress: (BatchProgress?) -> Unit,
     onSuccess: () -> Unit,
 ) {
     var cancelled = false
     var completed = false
     try {
         while (true) {
+            onProgress(BatchProgress(kind, stepper.approvedCount, stepper.totalCount, cancellable = true))
             val request = stepper.next() ?: break
             val resultCode = try {
                 launch(request)
@@ -99,7 +122,10 @@ private suspend fun runSteppedBatch(
                 break
             }
         }
-        val outcome = stepper.finish(cancelled = cancelled)
+        onProgress(null)
+        val outcome = withContext(NonCancellable) {
+            stepper.finish(cancelled = cancelled)
+        }
         completed = true
         if (outcome.showToast) {
             Toast.makeText(
@@ -112,6 +138,7 @@ private suspend fun runSteppedBatch(
             onSuccess()
         }
     } finally {
+        onProgress(null)
         if (!completed) {
             withContext(NonCancellable) {
                 stepper.finish(cancelled = true)

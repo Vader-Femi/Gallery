@@ -1,6 +1,9 @@
 package com.femi.gallery.presentation.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -12,8 +15,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.femi.gallery.R
 
 /** What a button in a dialog is for; set by [ExpressiveAlertDialog] around each button slot, so a button needs no argument for it. */
 internal enum class DialogButtonRole { Neutral, Confirm, Dismiss }
@@ -136,4 +144,64 @@ internal fun ExpressiveDialogButton(
         )
         DialogButtonRole.Neutral -> TextButton(onClick = clicked, modifier = modifier, enabled = enabled, content = content)
     }
+}
+
+/**
+ * Reusable Material 3 Expressive loading/progress dialog with live progress and an optional Cancel
+ * pill button, shared across large shares and multi-item batch actions.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveProgressDialog(
+    icon: ImageVector,
+    title: String,
+    message: String? = null,
+    done: Int = 0,
+    total: Int = 0,
+    destructive: Boolean = false,
+    onCancel: (() -> Unit)? = null,
+    cancelLabel: String = stringResource(R.string.picker_cancel),
+) {
+    ExpressiveAlertDialog(
+        onDismissRequest = { onCancel?.invoke() },
+        confirmButton = {},
+        dismissButton = onCancel?.let { cancel ->
+            {
+                ExpressiveDialogButton(onClick = cancel) {
+                    Text(cancelLabel)
+                }
+            }
+        },
+        icon = icon,
+        destructive = destructive,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (total > 0) {
+                    val progress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    LinearWavyProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LoadingIndicator()
+                }
+                if (message != null) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        properties = DialogProperties(
+            dismissOnBackPress = onCancel != null,
+            dismissOnClickOutside = false,
+        ),
+    )
 }
