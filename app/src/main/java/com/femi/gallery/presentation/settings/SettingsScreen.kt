@@ -40,9 +40,10 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,8 +85,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.R
-import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
+import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
@@ -138,6 +139,30 @@ private val sortOptions = listOf(
     SortOption(AlbumSortOption.Count, R.string.settings_album_sort_count),
 )
 
+private data class IndexingScheduleOption(
+    val schedule: IndexingSchedule,
+    val nameRes: Int,
+    val summaryRes: Int,
+)
+
+private val indexingScheduleOptions = listOf(
+    IndexingScheduleOption(
+        IndexingSchedule.Anytime,
+        R.string.settings_indexing_anytime,
+        R.string.settings_indexing_anytime_summary,
+    ),
+    IndexingScheduleOption(
+        IndexingSchedule.WhileCharging,
+        R.string.settings_indexing_charging,
+        R.string.settings_indexing_charging_summary,
+    ),
+    IndexingScheduleOption(
+        IndexingSchedule.AtNightWhileCharging,
+        R.string.settings_indexing_night_charging,
+        R.string.settings_indexing_night_charging_summary,
+    ),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -157,12 +182,13 @@ fun SettingsScreen(
 
     val autoplayEnabled by viewModel.autoplayVideos.collectAsStateWithLifecycle()
     val muteEnabled by viewModel.muteVideos.collectAsStateWithLifecycle()
-    val backgroundScan by viewModel.backgroundScan.collectAsStateWithLifecycle()
+    val indexingPaused by viewModel.indexingPaused.collectAsStateWithLifecycle()
+    val indexingSchedule by viewModel.indexingSchedule.collectAsStateWithLifecycle()
+    var indexingScheduleExpanded by remember { mutableStateOf(false) }
     val faceRecognition by viewModel.faceRecognition.collectAsStateWithLifecycle()
     val privateSharing by viewModel.privateSharing.collectAsStateWithLifecycle()
     val expressiveHaptics by viewModel.expressiveHaptics.collectAsStateWithLifecycle()
     var showEraseFaces by remember { mutableStateOf(false) }
-    val scanOnlyCharging by viewModel.scanOnlyWhileCharging.collectAsStateWithLifecycle()
 
     val currentSortOption by viewModel.albumSortOption.collectAsStateWithLifecycle()
     var sortExpanded by remember { mutableStateOf(false) }
@@ -175,9 +201,11 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
-    val toggleBackgroundScan: (Boolean) -> Unit = { enabled ->
-        viewModel.setBackgroundScan(enabled)
-        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val haptic = LocalHapticFeedback.current
+    val toggleIndexingPaused: (Boolean) -> Unit = { paused ->
+        haptic.performHapticFeedback(if (paused) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        viewModel.setIndexingPaused(paused)
+        if (!paused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -420,7 +448,11 @@ fun SettingsScreen(
 
             SettingsGroup(title = stringResource(R.string.settings_group_indexing)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Library scans in the background
+                    val selectedSchedule = indexingScheduleOptions.find { it.schedule == indexingSchedule }
+                        ?: indexingScheduleOptions.first()
+                    val selectedScheduleName = stringResource(selectedSchedule.nameRes)
+
+                    // Pause switch + schedule dropdown (remembers the chosen schedule while paused)
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -431,25 +463,25 @@ fun SettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { toggleBackgroundScan(!backgroundScan) }
+                                    .clickable { toggleIndexingPaused(!indexingPaused) }
                                     .padding(20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 SettingCardHeader(
-                                    icon = Icons.Outlined.Sync,
-                                    title = stringResource(R.string.settings_background_scan),
-                                    summary = stringResource(R.string.settings_background_scan_summary),
+                                    icon = Icons.Outlined.PauseCircle,
+                                    title = stringResource(R.string.settings_indexing_pause),
+                                    summary = stringResource(R.string.settings_indexing_pause_summary),
                                     modifier = Modifier.weight(1f),
                                 )
                                 Switch(
-                                    checked = backgroundScan,
-                                    onCheckedChange = { toggleBackgroundScan(it) },
+                                    checked = indexingPaused,
+                                    onCheckedChange = { toggleIndexingPaused(it) },
                                 )
                             }
 
                             AnimatedVisibility(
-                                visible = backgroundScan,
+                                visible = !indexingPaused,
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut(),
                             ) {
@@ -458,23 +490,27 @@ fun SettingsScreen(
                                         modifier = Modifier.padding(horizontal = 20.dp),
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
                                     )
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { viewModel.setScanOnlyWhileCharging(!scanOnlyCharging) }
                                             .padding(20.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
                                         SettingCardHeader(
-                                            icon = Icons.Outlined.BatteryChargingFull,
-                                            title = stringResource(R.string.settings_scan_charging),
-                                            summary = stringResource(R.string.settings_scan_charging_summary),
-                                            modifier = Modifier.weight(1f),
+                                            icon = Icons.Outlined.Schedule,
+                                            title = stringResource(R.string.settings_indexing_schedule),
+                                            summary = stringResource(selectedSchedule.summaryRes),
                                         )
-                                        Switch(
-                                            checked = scanOnlyCharging,
-                                            onCheckedChange = { viewModel.setScanOnlyWhileCharging(it) },
+                                        SettingDropdown(
+                                            selectedName = selectedScheduleName,
+                                            expanded = indexingScheduleExpanded,
+                                            onExpandedChange = { indexingScheduleExpanded = it },
+                                            items = indexingScheduleOptions.map { stringResource(it.nameRes) },
+                                            onItemSelected = { index ->
+                                                val option = indexingScheduleOptions[index]
+                                                indexingScheduleExpanded = false
+                                                viewModel.setIndexingSchedule(option.schedule)
+                                            },
                                         )
                                     }
                                 }

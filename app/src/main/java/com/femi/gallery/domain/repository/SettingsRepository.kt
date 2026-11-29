@@ -3,6 +3,7 @@ package com.femi.gallery.domain.repository
 import com.femi.gallery.domain.clip.ClipNormalization
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.domain.model.SlideshowSpeed
+import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.pictures.TimelineZoom
 import kotlinx.coroutines.flow.Flow
 
@@ -11,8 +12,8 @@ interface SettingsRepository {
     val autoplayVideos: Flow<Boolean>
     val muteVideos: Flow<Boolean>
     val playAudioInBackground: Flow<Boolean>
-    val backgroundScan: Flow<Boolean>
-    val scanOnlyWhileCharging: Flow<Boolean>
+    val indexingPaused: Flow<Boolean>
+    val indexingSchedule: Flow<IndexingSchedule>
     val slideshowSpeed: Flow<SlideshowSpeed>
     val slideshowShuffle: Flow<Boolean>
     val slideshowMusicEnabled: Flow<Boolean>
@@ -34,8 +35,8 @@ interface SettingsRepository {
     suspend fun setAutoplayVideos(enabled: Boolean)
     suspend fun setMuteVideos(enabled: Boolean)
     suspend fun setPlayAudioInBackground(enabled: Boolean)
-    suspend fun setBackgroundScan(enabled: Boolean)
-    suspend fun setScanOnlyWhileCharging(enabled: Boolean)
+    suspend fun setIndexingPaused(paused: Boolean)
+    suspend fun setIndexingSchedule(schedule: IndexingSchedule)
     suspend fun setSlideshowSpeed(speed: SlideshowSpeed)
     suspend fun setSlideshowShuffle(enabled: Boolean)
     suspend fun setSlideshowMusicEnabled(enabled: Boolean)
@@ -54,8 +55,8 @@ interface SettingsRepository {
     // For synchronous reads if absolutely necessary during init
     fun getThemeModeSync(): Int
     fun getSemanticSearchSync(): Boolean
-    fun getBackgroundScanSync(): Boolean
-    fun getScanOnlyWhileChargingSync(): Boolean
+    fun getIndexingPausedSync(): Boolean
+    fun getIndexingScheduleSync(): IndexingSchedule
     fun getTimelineZoomSync(): TimelineZoom
     fun getClipNormalizationSync(): ClipNormalization
     fun getPlayAudioInBackgroundSync(): Boolean

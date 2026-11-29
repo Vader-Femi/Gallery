@@ -15,6 +15,8 @@ import com.femi.gallery.domain.model.SlideshowMusicTrack
 import com.femi.gallery.domain.model.SlideshowSpeed
 import com.femi.gallery.domain.repository.SemanticSearchStrictness
 import com.femi.gallery.domain.repository.SettingsRepository
+import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.pictures.TimelineZoom
 import com.femi.gallery.presentation.settings.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,6 +52,8 @@ class SettingsRepositoryImpl @Inject constructor(
         private val KEY_PLAY_AUDIO_IN_BACKGROUND = booleanPreferencesKey("play_audio_in_background")
         private val KEY_BACKGROUND_SCAN = booleanPreferencesKey("background_scan")
         private val KEY_SCAN_ONLY_CHARGING = booleanPreferencesKey("scan_only_while_charging")
+        private val KEY_INDEXING_PAUSED = booleanPreferencesKey("indexing_paused")
+        private val KEY_INDEXING_SCHEDULE = stringPreferencesKey("indexing_schedule")
         private val KEY_SLIDESHOW_SPEED = stringPreferencesKey("slideshow_speed")
         private val KEY_SLIDESHOW_SHUFFLE = booleanPreferencesKey("slideshow_shuffle")
         private val KEY_SLIDESHOW_MUSIC_ENABLED = booleanPreferencesKey("slideshow_music_enabled")
@@ -69,8 +73,8 @@ class SettingsRepositoryImpl @Inject constructor(
         // Process-wide in-memory cache to eliminate runBlocking calls across components.
         @Volatile private var cachedThemeMode: Int? = null
         @Volatile private var cachedSemanticSearch: Boolean? = null
-        @Volatile private var cachedBackgroundScan: Boolean? = null
-        @Volatile private var cachedScanOnlyWhileCharging: Boolean? = null
+        @Volatile private var cachedIndexingPaused: Boolean? = null
+        @Volatile private var cachedIndexingSchedule: IndexingSchedule? = null
         @Volatile private var cachedPlayAudioInBackground: Boolean? = null
         @Volatile private var cachedPrivateSharing: Boolean? = null
         @Volatile private var cachedExpressiveHaptics: Boolean? = null
@@ -86,11 +90,33 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    private fun readIndexingPaused(prefs: Preferences): Boolean =
+        prefs[KEY_INDEXING_PAUSED]
+            ?: IndexingPolicy.migrateLegacy(
+                backgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true,
+                scanOnlyWhileCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false,
+            ).first
+
+    private fun readIndexingSchedule(prefs: Preferences): IndexingSchedule {
+        val raw = prefs[KEY_INDEXING_SCHEDULE]
+        if (raw != null) {
+            return try {
+                IndexingSchedule.valueOf(raw)
+            } catch (_: Exception) {
+                IndexingSchedule.Anytime
+            }
+        }
+        return IndexingPolicy.migrateLegacy(
+            backgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true,
+            scanOnlyWhileCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false,
+        ).second
+    }
+
     private fun updateCache(prefs: Preferences) {
         cachedThemeMode = prefs[KEY_THEME_MODE] ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         cachedSemanticSearch = prefs[KEY_SEMANTIC_SEARCH] ?: true
-        cachedBackgroundScan = prefs[KEY_BACKGROUND_SCAN] ?: true
-        cachedScanOnlyWhileCharging = prefs[KEY_SCAN_ONLY_CHARGING] ?: false
+        cachedIndexingPaused = readIndexingPaused(prefs)
+        cachedIndexingSchedule = readIndexingSchedule(prefs)
         cachedPlayAudioInBackground = prefs[KEY_PLAY_AUDIO_IN_BACKGROUND] ?: false
         cachedPrivateSharing = prefs[KEY_PRIVATE_SHARING] ?: false
         cachedExpressiveHaptics = prefs[KEY_EXPRESSIVE_HAPTICS] ?: true
@@ -118,12 +144,12 @@ class SettingsRepositoryImpl @Inject constructor(
         it[KEY_PLAY_AUDIO_IN_BACKGROUND] ?: false
     }.distinctUntilChanged()
 
-    override val backgroundScan: Flow<Boolean> = dataStore.data.map {
-        it[KEY_BACKGROUND_SCAN] ?: true
+    override val indexingPaused: Flow<Boolean> = dataStore.data.map {
+        readIndexingPaused(it)
     }.distinctUntilChanged()
 
-    override val scanOnlyWhileCharging: Flow<Boolean> = dataStore.data.map {
-        it[KEY_SCAN_ONLY_CHARGING] ?: false
+    override val indexingSchedule: Flow<IndexingSchedule> = dataStore.data.map {
+        readIndexingSchedule(it)
     }.distinctUntilChanged()
 
     override val slideshowSpeed: Flow<SlideshowSpeed> = dataStore.data.map {
@@ -211,14 +237,14 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { it[KEY_PLAY_AUDIO_IN_BACKGROUND] = enabled }
     }
 
-    override suspend fun setBackgroundScan(enabled: Boolean) {
-        cachedBackgroundScan = enabled
-        dataStore.edit { it[KEY_BACKGROUND_SCAN] = enabled }
+    override suspend fun setIndexingPaused(paused: Boolean) {
+        cachedIndexingPaused = paused
+        dataStore.edit { it[KEY_INDEXING_PAUSED] = paused }
     }
 
-    override suspend fun setScanOnlyWhileCharging(enabled: Boolean) {
-        cachedScanOnlyWhileCharging = enabled
-        dataStore.edit { it[KEY_SCAN_ONLY_CHARGING] = enabled }
+    override suspend fun setIndexingSchedule(schedule: IndexingSchedule) {
+        cachedIndexingSchedule = schedule
+        dataStore.edit { it[KEY_INDEXING_SCHEDULE] = schedule.name }
     }
 
     override suspend fun setSlideshowSpeed(speed: SlideshowSpeed) {
@@ -299,18 +325,18 @@ class SettingsRepositoryImpl @Inject constructor(
             enabled
         }
 
-    override fun getBackgroundScanSync(): Boolean =
-        cachedBackgroundScan ?: runBlocking {
-            val enabled = dataStore.data.first()[KEY_BACKGROUND_SCAN] ?: true
-            cachedBackgroundScan = enabled
-            enabled
+    override fun getIndexingPausedSync(): Boolean =
+        cachedIndexingPaused ?: runBlocking {
+            val paused = readIndexingPaused(dataStore.data.first())
+            cachedIndexingPaused = paused
+            paused
         }
 
-    override fun getScanOnlyWhileChargingSync(): Boolean =
-        cachedScanOnlyWhileCharging ?: runBlocking {
-            val charging = dataStore.data.first()[KEY_SCAN_ONLY_CHARGING] ?: false
-            cachedScanOnlyWhileCharging = charging
-            charging
+    override fun getIndexingScheduleSync(): IndexingSchedule =
+        cachedIndexingSchedule ?: runBlocking {
+            val schedule = readIndexingSchedule(dataStore.data.first())
+            cachedIndexingSchedule = schedule
+            schedule
         }
 
     override fun getTimelineZoomSync(): TimelineZoom =

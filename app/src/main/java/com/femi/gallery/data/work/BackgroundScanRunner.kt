@@ -36,13 +36,26 @@ class BackgroundScanRunner @Inject constructor(
         TimeUp,
     }
 
-    suspend fun run(limitMs: Long, onProgress: suspend (scanned: Int, total: Int) -> Unit = { _, _ -> }): Outcome {
+    fun startAll() {
         locations.startScan()
         text.startScan()
         colors.startScan()
         labels.startScan()
         clip.startScan()
         faces.startScan()
+    }
+
+    fun stopAll() {
+        locations.stopScan()
+        text.stopScan()
+        colors.stopScan()
+        labels.stopScan()
+        clip.stopScan()
+        faces.stopScan()
+    }
+
+    suspend fun run(limitMs: Long, onProgress: suspend (scanned: Int, total: Int) -> Unit = { _, _ -> }): Outcome {
+        startAll()
 
         val startedAt = SystemClock.elapsedRealtime()
         try {
@@ -76,12 +89,7 @@ class BackgroundScanRunner @Inject constructor(
     /** A scan the person is watching in the app carries on; only scans that were left running in the background stop. */
     private fun stopWhenNobodyIsWatching() {
         if (AppForeground.isInForeground) return
-        locations.stopScan()
-        text.stopScan()
-        colors.stopScan()
-        labels.stopScan()
-        clip.stopScan()
-        faces.stopScan()
+        stopAll()
     }
 
     private companion object {

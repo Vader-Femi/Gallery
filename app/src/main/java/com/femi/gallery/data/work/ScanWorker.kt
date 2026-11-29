@@ -14,12 +14,17 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.femi.gallery.MainActivity
 import com.femi.gallery.R
+import com.femi.gallery.domain.repository.SettingsRepository
+import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.domain.scan.ProgressThrottle
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 /**
  * The background job that keeps the library scans going when the app is not on screen. The system may
@@ -36,17 +41,38 @@ class ScanWorker(
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
         fun runner(): BackgroundScanRunner
+        fun settingsRepository(): SettingsRepository
     }
 
     override suspend fun doWork(): Result {
+        val deps = EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java)
+        val settings = deps.settingsRepository()
+        if (settings.getIndexingPausedSync()) {
+            Log.i(TAG, "ScanWorker skipped: indexing is paused")
+            return Result.success()
+        }
+
+        val schedule = settings.getIndexingScheduleSync()
+        val remainingNightMs = if (schedule == IndexingSchedule.AtNightWhileCharging) {
+            IndexingPolicy.remainingNightWindowMs(LocalDateTime.now())
+        } else {
+            Long.MAX_VALUE
+        }
+        if (remainingNightMs <= 0L) {
+            Log.i(TAG, "ScanWorker outside night window; rescheduling for tonight")
+            BackgroundScans.update(applicationContext, settings, settingsChanged = true)
+            return Result.success()
+        }
+
         Log.i(TAG, "ScanWorker started in background")
-        val runner = EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java).runner()
+        val runner = deps.runner()
 
         // Android 12 and later only let an app start a foreground service while it is visible (or in a few other
         // cases). The first run, started when the app was opened, gets the notification; a run the system started
         // by itself while the app was closed cannot, and simply works without one (within its ten minutes).
         var foregroundAllowed = showForeground(getForegroundInfo())
-        val runLimit = if (foregroundAllowed) Long.MAX_VALUE else RUN_LIMIT_MS
+        val baseLimit = if (foregroundAllowed) Long.MAX_VALUE else RUN_LIMIT_MS
+        val runLimit = minOf(baseLimit, remainingNightMs)
 
         val throttle = ProgressThrottle()
         return when (
@@ -57,7 +83,14 @@ class ScanWorker(
             }
         ) {
             BackgroundScanRunner.Outcome.Finished -> Result.success()
-            BackgroundScanRunner.Outcome.TimeUp -> Result.retry()
+            BackgroundScanRunner.Outcome.TimeUp -> {
+                if (schedule == IndexingSchedule.AtNightWhileCharging && !IndexingPolicy.isInNightWindow(LocalTime.now())) {
+                    BackgroundScans.update(applicationContext, settings, settingsChanged = true)
+                    Result.success()
+                } else {
+                    Result.retry()
+                }
+            }
         }
     }
 
