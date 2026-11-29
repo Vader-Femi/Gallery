@@ -200,6 +200,9 @@ abstract class MediaDao {
     @Query("SELECT * FROM media WHERE id IN (:ids)")
     abstract suspend fun byIds(ids: List<Long>): List<MediaRow>
 
+    @Query("SELECT id FROM media WHERE isFavorite = 1 AND id IN (:ids)")
+    abstract suspend fun favoriteIds(ids: List<Long>): List<Long>
+
     @Query("SELECT * FROM media")
     abstract suspend fun all(): List<MediaRow>
 

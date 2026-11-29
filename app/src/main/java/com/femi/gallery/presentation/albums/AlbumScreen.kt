@@ -49,6 +49,7 @@ import com.femi.gallery.presentation.pictures.TimelineGrid
 import com.femi.gallery.presentation.selection.SelectionBottomBar
 import com.femi.gallery.presentation.selection.SelectionHost
 import com.femi.gallery.presentation.selection.SelectionTopBar
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
 import com.femi.gallery.presentation.selection.libraryActions
@@ -216,9 +217,10 @@ private fun AlbumContent(
                         .weight(1f),
                     selectionActive = selectionState.active,
                     selectedIds = selectionState.ids,
+                    isSectionSelected = { section -> selectionState.isSectionSelected(section, zoom.granularity, items) },
                     onMediaView = { mediaIndex, item -> onMediaClick(viewModel.bucketId, mediaIndex, item.id) },
                     onHeaderClick = { section ->
-                        toggleSectionSelection(section, items, selectionState.ids, viewModel.selection)
+                        toggleSectionSelection(section, zoom.granularity, items, viewModel.selection)
                     },
                     onDragSelectRange = { start, end ->
                         selectMediaRange(start, end, items, viewModel.selection, dragBaseSelection)

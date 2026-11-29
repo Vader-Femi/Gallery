@@ -63,4 +63,27 @@ object TimelineGrouper {
         }
         return result
     }
+
+    /**
+     * Inclusive start and exclusive end (in epoch seconds) of the period identified by [epochDay]
+     * at [granularity], matching the day/month/year boundaries used by [group] and [regroup].
+     */
+    fun periodBoundsSeconds(
+        epochDay: Long,
+        granularity: TimelineGranularity,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Pair<Long, Long> {
+        val date = LocalDate.ofEpochDay(epochDay)
+        val start = when (granularity) {
+            TimelineGranularity.Day -> date
+            TimelineGranularity.Month -> date.withDayOfMonth(1)
+            TimelineGranularity.Year -> date.withDayOfYear(1)
+        }
+        val end = when (granularity) {
+            TimelineGranularity.Day -> start.plusDays(1)
+            TimelineGranularity.Month -> start.plusMonths(1)
+            TimelineGranularity.Year -> start.plusYears(1)
+        }
+        return start.atStartOfDay(zone).toEpochSecond() to end.atStartOfDay(zone).toEpochSecond()
+    }
 }

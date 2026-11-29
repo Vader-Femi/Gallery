@@ -31,6 +31,8 @@ import com.femi.gallery.domain.model.MediaRef
 import com.femi.gallery.domain.model.HiddenAlbums
 import com.femi.gallery.domain.model.HiddenAlbumsKey
 import com.femi.gallery.domain.model.SpecialAlbums
+import com.femi.gallery.domain.model.TimelineGranularity
+import com.femi.gallery.domain.model.TimelineGrouper
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.model.WriteBatchBuilder
 import com.femi.gallery.domain.model.WriteLimits
@@ -413,6 +415,64 @@ class MediaStoreDataSource @Inject constructor(
     }
 
     /**
+     * Ids, URIs and favorite flags of every item in the timeline section for [epochDay] at
+     * [granularity], matching the exact ordering/filtering of [loadOrder].
+     */
+    suspend fun loadSectionRefs(
+        epochDay: Long,
+        granularity: TimelineGranularity,
+        bucketId: Long? = null,
+        search: SearchCriteria? = null,
+    ): List<MediaRef> = withContext(io) {
+        val order = loadOrder(bucketId, search)
+        if (order.size == 0) return@withContext emptyList()
+        val (startSec, endSec) = TimelineGrouper.periodBoundsSeconds(epochDay, granularity)
+        val matchingIndices = ArrayList<Int>()
+        for (i in 0 until order.size) {
+            val seconds = order.datesMillis[i] / 1000L
+            if (seconds in startSec until endSec) {
+                matchingIndices.add(i)
+            }
+        }
+        if (matchingIndices.isEmpty()) return@withContext emptyList()
+        val ids = LongArray(matchingIndices.size) { order.ids[matchingIndices[it]] }
+        val favorites = loadFavoriteIds(ids, bucketId)
+        matchingIndices.map { index ->
+            val id = order.ids[index]
+            val isVideo = order.isVideos[index]
+            MediaRef(
+                id = id,
+                uri = contentUri(id, isVideo).toString(),
+                isFavorite = id in favorites,
+                isVideo = isVideo,
+            )
+        }
+    }
+
+    private suspend fun loadFavoriteIds(ids: LongArray, bucketId: Long?): Set<Long> {
+        if (ids.isEmpty()) return emptySet()
+        if (bucketId == SpecialAlbums.FAVORITES) return ids.toHashSet()
+        if (bucketId != SpecialAlbums.TRASH) {
+            fromMirror { mirror.favoriteIds(ids) }?.let { return it }
+        }
+        val result = HashSet<Long>()
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        for (chunk in ids.asList().chunked(FAVORITE_ID_CHUNK)) {
+            val args = queryArgs(bucketId = bucketId, onlyIds = chunk.toLongArray()).apply {
+                val existing = getString(ContentResolver.QUERY_ARG_SQL_SELECTION).orEmpty()
+                putString(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION,
+                    "$existing AND ${MediaStore.MediaColumns.IS_FAVORITE} = 1",
+                )
+            }
+            resolver.query(collectionUri, projection, args, null)?.use { cursor ->
+                while (cursor.moveToNext()) result.add(cursor.getLong(0))
+            }
+        }
+        return result
+    }
+
+    /**
      * Each request is a system dialog ("Allow Gallery to move 12 items to trash?"). Large
      * selections are split and bisected on failure so binder limits or a single stale URI never
      * block the rest of the batch.
@@ -704,6 +764,7 @@ class MediaStoreDataSource @Inject constructor(
     private companion object {
         const val TAG = "MediaStoreDataSource"
         const val CAMERA_PATH = "DCIM/Camera/"
+        const val FAVORITE_ID_CHUNK = 500
 
         val PROJECTION = arrayOf(
             MediaStore.MediaColumns._ID,

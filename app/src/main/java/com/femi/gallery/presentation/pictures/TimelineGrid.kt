@@ -107,6 +107,7 @@ fun TimelineGrid(
     topInset: Dp = 0.dp,
     selectionActive: Boolean = false,
     selectedIds: Set<Long> = emptySet(),
+    isSectionSelected: ((section: TimelineSection) -> Boolean)? = null,
     /**
      * Called when the view affordance on a media cell is clicked while selection is active.
      */
@@ -302,10 +303,11 @@ fun TimelineGrid(
                     if (layout.isHeader(gridIndex)) {
                         val section = layout.sections[layout.sectionIndexAt(gridIndex)]
                         val allSectionSelected = if (selectionActive && section.count > 0) {
-                            (section.startIndex until section.startIndex + section.count).all { idx ->
-                                val id = items.peekOrNull(idx)?.id
-                                id != null && id in selectedIds
-                            }
+                            isSectionSelected?.invoke(section)
+                                ?: (section.startIndex until section.startIndex + section.count).all { idx ->
+                                    val id = items.peekOrNull(idx)?.id
+                                    id != null && id in selectedIds
+                                }
                         } else false
                         DayHeader(
                             text = labeler.headerLabel(section.epochDay, zoom.granularity),

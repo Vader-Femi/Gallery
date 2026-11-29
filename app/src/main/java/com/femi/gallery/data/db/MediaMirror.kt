@@ -110,6 +110,14 @@ class MediaMirror @Inject constructor(
         return ids.asList().mapNotNull { byId[it] }
     }
 
+    /** The subset of [ids] marked as favorite in the mirror. */
+    suspend fun favoriteIds(ids: LongArray): Set<Long> {
+        if (ids.isEmpty()) return emptySet()
+        val result = HashSet<Long>()
+        ids.asList().chunked(ID_CHUNK).forEach { chunk -> result.addAll(dao.favoriteIds(chunk)) }
+        return result
+    }
+
     suspend fun allItems(): List<MediaItem> = dao.all().map { it.toItem() }
 
     private fun startImport() {

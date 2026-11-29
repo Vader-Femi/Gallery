@@ -8,6 +8,7 @@ import com.femi.gallery.domain.model.MediaItem
 import com.femi.gallery.domain.model.MediaRef
 import com.femi.gallery.domain.model.Story
 import com.femi.gallery.domain.model.StoryEdit
+import com.femi.gallery.domain.model.TimelineGranularity
 import com.femi.gallery.domain.model.TimelineSection
 import com.femi.gallery.domain.model.WriteRequest
 import com.femi.gallery.domain.search.SearchCriteria
@@ -56,6 +57,14 @@ interface MediaRepository {
 
     /** Ids, URIs and favorite flags of everything (optionally one album). */
     suspend fun getAllRefs(bucketId: Long? = null, search: SearchCriteria? = null): List<MediaRef>
+
+    /** Ids, URIs and favorite flags of every item in the timeline section for [epochDay] at [granularity]. */
+    suspend fun getSectionRefs(
+        epochDay: Long,
+        granularity: TimelineGranularity,
+        bucketId: Long? = null,
+        search: SearchCriteria? = null,
+    ): List<MediaRef>
 
     /** Confirmation dialogs to move [uris] to / out of the system trash (kept for 30 days). */
     suspend fun createTrashRequests(uris: List<String>, trash: Boolean): List<WriteRequest>

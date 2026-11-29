@@ -30,9 +30,11 @@ import com.femi.gallery.domain.repository.StoryEditStore
 import com.femi.gallery.domain.search.SearchCriteria
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.model.HiddenAlbumsKey
+import com.femi.gallery.domain.model.TimelineGranularity
 import com.femi.gallery.domain.model.TimelineGrouper
 import com.femi.gallery.domain.model.TimelineSection
 import com.femi.gallery.domain.model.WriteRequest
+import com.femi.gallery.domain.model.toRef
 import com.femi.gallery.domain.repository.MediaRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -152,6 +154,21 @@ class MediaRepositoryImpl @Inject constructor(
             lockedStore.list().map { MediaRef(it.id, it.uri, isFavorite = false) }
         } else {
             dataSource.loadRefs(bucketId, search)
+        }
+
+    override suspend fun getSectionRefs(
+        epochDay: Long,
+        granularity: TimelineGranularity,
+        bucketId: Long?,
+        search: SearchCriteria?,
+    ): List<MediaRef> =
+        if (bucketId == SpecialAlbums.LOCKED) {
+            val (startSec, endSec) = TimelineGrouper.periodBoundsSeconds(epochDay, granularity)
+            lockedStore.list()
+                .filter { (it.dateTakenMillis / 1000L) in startSec until endSec }
+                .map { it.toRef() }
+        } else {
+            dataSource.loadSectionRefs(epochDay, granularity, bucketId, search)
         }
 
     override suspend fun createWriteRequests(uris: List<String>): List<WriteRequest> =

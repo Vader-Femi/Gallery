@@ -64,6 +64,7 @@ import com.femi.gallery.presentation.common.ViewedMedia
 import com.femi.gallery.presentation.pictures.TimelineGrid
 import com.femi.gallery.presentation.selection.SelectionBars
 import com.femi.gallery.presentation.selection.SelectionHost
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
@@ -225,9 +226,10 @@ fun SearchScreen(
                             onZoomOut = viewModel.timeline::zoomOut,
                             selectionActive = selectionState.active,
                             selectedIds = selectionState.ids,
+                            isSectionSelected = { section -> selectionState.isSectionSelected(section, zoom.granularity, items) },
                             onMediaView = { mediaIndex, item -> onMediaClick(mediaIndex, item.id, trimmedQuery) },
                             onHeaderClick = { section ->
-                                toggleSectionSelection(section, items, selectionState.ids, viewModel.selection)
+                                toggleSectionSelection(section, zoom.granularity, items, viewModel.selection)
                             },
                             onDragSelectRange = { start, end ->
                                 selectMediaRange(start, end, items, viewModel.selection)

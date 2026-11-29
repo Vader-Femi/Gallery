@@ -9,6 +9,8 @@ import com.femi.gallery.domain.model.MediaRef
 import com.femi.gallery.domain.model.SelectionDetails
 import com.femi.gallery.domain.model.SelectionSummary
 import com.femi.gallery.domain.model.SpecialAlbums
+import com.femi.gallery.domain.model.TimelineGranularity
+import com.femi.gallery.domain.model.TimelineSection
 import com.femi.gallery.domain.model.WriteChunkQueue
 import com.femi.gallery.domain.model.WriteLimits
 import com.femi.gallery.domain.model.WriteRequest
@@ -19,6 +21,7 @@ import com.femi.gallery.domain.usecase.GetAllMediaRefsUseCase
 import com.femi.gallery.domain.usecase.GetMediaDetailsUseCase
 import com.femi.gallery.domain.usecase.GetMediaItemsByIdsUseCase
 import com.femi.gallery.domain.usecase.GetPhotoTextUseCase
+import com.femi.gallery.domain.usecase.GetSectionMediaRefsUseCase
 import com.femi.gallery.domain.usecase.LockMediaUseCase
 import com.femi.gallery.domain.usecase.MoveMediaUseCase
 import com.femi.gallery.domain.usecase.RequestDeleteUseCase
@@ -37,6 +40,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.Collections
 import javax.inject.Inject
 
 enum class WriteKind {
@@ -136,6 +142,7 @@ class MediaSelectionController(
     private val scope: CoroutineScope,
     private val bucketId: Long?,
     private val getAllRefs: GetAllMediaRefsUseCase,
+    private val getSectionRefs: GetSectionMediaRefsUseCase,
     private val requestTrash: RequestTrashUseCase,
     private val requestFavorite: RequestFavoriteUseCase,
     private val requestDelete: RequestDeleteUseCase,
@@ -166,6 +173,11 @@ class MediaSelectionController(
     val details: StateFlow<SelectionDetails?> = _details.asStateFlow()
     private var detailsJob: Job? = null
 
+    private val selectionMutex = Mutex()
+    private val inFlightSections = Collections.synchronizedSet(HashSet<Pair<TimelineGranularity, Long>>())
+    private val sectionJobs = Collections.synchronizedSet(HashSet<Job>())
+    private var selectAllJob: Job? = null
+
     private val _busy = MutableStateFlow(false)
     /** True while a batch write/delete operation is preparing or awaiting user confirmation. */
     val isBusy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -189,6 +201,11 @@ class MediaSelectionController(
 
     fun clear() {
         hideDetails()
+        selectAllJob?.cancel()
+        selectAllJob = null
+        sectionJobs.toList().forEach { it.cancel() }
+        sectionJobs.clear()
+        inFlightSections.clear()
         selection.clear()
     }
 
@@ -221,7 +238,46 @@ class MediaSelectionController(
     }
 
     fun selectAll() {
-        scope.launch { selection.selectAll(getAllRefs(bucketId, currentSearch())) }
+        selectAllJob?.cancel()
+        selectAllJob = scope.launch {
+            selectionMutex.withLock {
+                selection.selectAll(getAllRefs(bucketId, currentSearch()))
+            }
+        }
+    }
+
+    fun toggleSection(
+        section: TimelineSection,
+        granularity: TimelineGranularity,
+        loadedFallback: List<MediaRef> = emptyList(),
+    ) {
+        val key = granularity to section.epochDay
+        if (!inFlightSections.add(key)) return
+        val job = scope.launch {
+            try {
+                selectionMutex.withLock {
+                    val refs = getSectionRefs(
+                        epochDay = section.epochDay,
+                        granularity = granularity,
+                        bucketId = bucketId,
+                        search = currentSearch(),
+                    ).ifEmpty { loadedFallback }
+                    if (refs.isEmpty()) return@withLock
+                    val selectedIds = state.value.ids
+                    if (refs.all { it.id in selectedIds }) {
+                        selection.removeSection(granularity, section.epochDay, refs.mapTo(HashSet()) { it.id })
+                    } else {
+                        selection.addSection(granularity, section.epochDay, refs)
+                    }
+                }
+            } finally {
+                inFlightSections.remove(key)
+            }
+        }
+        if (job.isActive) {
+            sectionJobs.add(job)
+            job.invokeOnCompletion { sectionJobs.remove(job) }
+        }
     }
 
     fun trashSelected() = trash(state.value.selected.values)
@@ -520,6 +576,7 @@ class MediaSelectionController(
 /** Builds controllers with all their use cases, so ViewModels only inject this one class. */
 class MediaSelectionControllerFactory @Inject constructor(
     private val getAllRefs: GetAllMediaRefsUseCase,
+    private val getSectionRefs: GetSectionMediaRefsUseCase,
     private val requestTrash: RequestTrashUseCase,
     private val requestFavorite: RequestFavoriteUseCase,
     private val requestDelete: RequestDeleteUseCase,
@@ -541,6 +598,7 @@ class MediaSelectionControllerFactory @Inject constructor(
         scope = scope,
         bucketId = bucketId,
         getAllRefs = getAllRefs,
+        getSectionRefs = getSectionRefs,
         requestTrash = requestTrash,
         requestFavorite = requestFavorite,
         requestDelete = requestDelete,
