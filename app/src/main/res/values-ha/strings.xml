@@ -383,6 +383,8 @@
     <string name="settings_indexing_anytime_summary">Yana bincika sabbin hotuna yayin da kake amfani da manhajar da kuma a bango</string>
     <string name="settings_indexing_charging">Yayin caji</string>
     <string name="settings_indexing_charging_summary">Yana jiran caja kafin ya bincika sabbin hotuna</string>
+    <string name="settings_indexing_night">Da dare</string>
+    <string name="settings_indexing_night_summary">Yana bincike ne kawai da dare (10 PM – 6 AM)</string>
     <string name="settings_indexing_night_charging">Da dare yayin caji</string>
     <string name="settings_indexing_night_charging_summary">Yana bincike ne kawai da dare (10 PM – 6 AM) yayin da aka haɗa caja</string>
     <string name="settings_indexing_resume">Kunna shi kuma</string>

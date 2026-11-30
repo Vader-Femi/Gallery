@@ -383,6 +383,8 @@
     <string name="settings_indexing_anytime_summary">E dey scan new photos as you dey use di app and for background</string>
     <string name="settings_indexing_charging">When phone dey charge</string>
     <string name="settings_indexing_charging_summary">E go wait for charger before e scan new photos</string>
+    <string name="settings_indexing_night">For night</string>
+    <string name="settings_indexing_night_summary">E go scan only for night (10 PM – 6 AM)</string>
     <string name="settings_indexing_night_charging">For night when phone dey charge</string>
     <string name="settings_indexing_night_charging_summary">E go scan only for night (10 PM – 6 AM) when charger dey inside</string>
     <string name="settings_indexing_resume">Turn am back on</string>

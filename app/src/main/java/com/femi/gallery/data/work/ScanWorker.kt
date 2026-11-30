@@ -16,7 +16,6 @@ import com.femi.gallery.MainActivity
 import com.femi.gallery.R
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.scan.IndexingPolicy
-import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.domain.scan.ProgressThrottle
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -54,7 +53,7 @@ class ScanWorker(
         }
 
         val schedule = settings.getIndexingScheduleSync()
-        val remainingNightMs = if (schedule == IndexingSchedule.AtNightWhileCharging) {
+        val remainingNightMs = if (IndexingPolicy.isNightOnly(schedule)) {
             IndexingPolicy.remainingNightWindowMs(LocalDateTime.now())
         } else {
             Long.MAX_VALUE
@@ -85,7 +84,7 @@ class ScanWorker(
         ) {
             BackgroundScanRunner.Outcome.Finished -> Result.success()
             BackgroundScanRunner.Outcome.TimeUp -> {
-                if (schedule == IndexingSchedule.AtNightWhileCharging && !IndexingPolicy.isInNightWindow(LocalTime.now())) {
+                if (IndexingPolicy.isNightOnly(schedule) && !IndexingPolicy.isInNightWindow(LocalTime.now())) {
                     BackgroundScans.update(applicationContext, settings, settingsChanged = true)
                     Result.success()
                 } else {

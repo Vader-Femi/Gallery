@@ -383,6 +383,8 @@
     <string name="settings_indexing_anytime_summary">Na-agụ foto ọhụrụ mgbe ị na-eji ngwa a nakwa n\'azụ</string>
     <string name="settings_indexing_charging">Mgbe a na-ebu ya</string>
     <string name="settings_indexing_charging_summary">Na-echere ihe nbu tupu ya agụọ foto ọhụrụ</string>
+    <string name="settings_indexing_night">N\'abalị</string>
+    <string name="settings_indexing_night_summary">Na-agụ naanị n\'abalị (10 PM – 6 AM)</string>
     <string name="settings_indexing_night_charging">N\'abalị mgbe a na-ebu ya</string>
     <string name="settings_indexing_night_charging_summary">Na-agụ naanị n\'abalị (10 PM – 6 AM) mgbe etinyere ya n\'ọkụ</string>
     <string name="settings_indexing_resume">Gbanye ya ọzọ</string>

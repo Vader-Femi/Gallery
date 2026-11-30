@@ -14,7 +14,6 @@ import androidx.work.WorkManager
 import com.femi.gallery.data.repository.SettingsRepositoryImpl
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.scan.IndexingPolicy
-import com.femi.gallery.domain.scan.IndexingSchedule
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
@@ -90,7 +89,7 @@ object BackgroundScans {
             .setRequiresCharging(IndexingPolicy.requiresCharging(schedule))
             .build()
 
-        val initialDelayMs = if (schedule == IndexingSchedule.AtNightWhileCharging) {
+        val initialDelayMs = if (IndexingPolicy.isNightOnly(schedule)) {
             IndexingPolicy.delayUntilNextNightWindowMs(LocalDateTime.now())
         } else {
             0L

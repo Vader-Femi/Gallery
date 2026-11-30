@@ -177,6 +177,55 @@ class IndexingPolicyTest {
                 nowTime = night,
             ),
         )
+        assertEquals(
+            IndexingLiveState.WaitingForNight,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNight,
+                isCharging = true,
+                isAnyScanRunning = false,
+                nowTime = noon,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.WaitingForNight,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNight,
+                isCharging = false,
+                isAnyScanRunning = false,
+                nowTime = noon,
+            ),
+        )
+        assertEquals(
+            IndexingLiveState.Active,
+            IndexingPolicy.liveState(
+                paused = false,
+                resumeAtMillis = null,
+                nowEpochMillis = 1_000L,
+                schedule = IndexingSchedule.AtNight,
+                isCharging = false,
+                isAnyScanRunning = false,
+                nowTime = night,
+            ),
+        )
+    }
+
+    @Test
+    fun requiresChargingAndIsNightOnlyReflectEachSchedule() {
+        assertFalse(IndexingPolicy.requiresCharging(IndexingSchedule.Anytime))
+        assertTrue(IndexingPolicy.requiresCharging(IndexingSchedule.WhileCharging))
+        assertFalse(IndexingPolicy.requiresCharging(IndexingSchedule.AtNight))
+        assertTrue(IndexingPolicy.requiresCharging(IndexingSchedule.AtNightWhileCharging))
+
+        assertFalse(IndexingPolicy.isNightOnly(IndexingSchedule.Anytime))
+        assertFalse(IndexingPolicy.isNightOnly(IndexingSchedule.WhileCharging))
+        assertTrue(IndexingPolicy.isNightOnly(IndexingSchedule.AtNight))
+        assertTrue(IndexingPolicy.isNightOnly(IndexingSchedule.AtNightWhileCharging))
     }
 
     @Test
@@ -189,6 +238,11 @@ class IndexingPolicyTest {
 
         assertFalse(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.WhileCharging, isCharging = false, now = night))
         assertTrue(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.WhileCharging, isCharging = true, now = noon))
+
+        assertFalse(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.AtNight, isCharging = true, now = noon))
+        assertFalse(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.AtNight, isCharging = false, now = noon))
+        assertTrue(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.AtNight, isCharging = false, now = night))
+        assertTrue(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.AtNight, isCharging = true, now = night))
 
         assertFalse(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.AtNightWhileCharging, isCharging = true, now = noon))
         assertFalse(IndexingPolicy.canRunAutomatically(paused = false, IndexingSchedule.AtNightWhileCharging, isCharging = false, now = night))

@@ -414,6 +414,8 @@
     <string name="settings_indexing_anytime_summary">Scans new photos as you use the app and in the background</string>
     <string name="settings_indexing_charging">While charging</string>
     <string name="settings_indexing_charging_summary">Waits for the charger before scanning new photos</string>
+    <string name="settings_indexing_night">At night</string>
+    <string name="settings_indexing_night_summary">Only scans overnight (10 PM – 6 AM)</string>
     <string name="settings_indexing_night_charging">At night while charging</string>
     <string name="settings_indexing_night_charging_summary">Only scans overnight (10 PM – 6 AM) while plugged in</string>
     <string name="settings_indexing_resume">Turn back on</string>

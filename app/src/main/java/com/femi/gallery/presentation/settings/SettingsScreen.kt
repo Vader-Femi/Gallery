@@ -173,6 +173,11 @@ private val indexingScheduleOptions = listOf(
         R.string.settings_indexing_charging_summary,
     ),
     IndexingScheduleOption(
+        IndexingSchedule.AtNight,
+        R.string.settings_indexing_night,
+        R.string.settings_indexing_night_summary,
+    ),
+    IndexingScheduleOption(
         IndexingSchedule.AtNightWhileCharging,
         R.string.settings_indexing_night_charging,
         R.string.settings_indexing_night_charging_summary,

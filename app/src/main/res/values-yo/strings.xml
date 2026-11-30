@@ -383,6 +383,8 @@
     <string name="settings_indexing_anytime_summary">Ń ṣàyẹ̀wò fọ́tò tuntun nígbà tí o bá ń lo àpù àti lẹ́yìn ẹ̀rọ</string>
     <string name="settings_indexing_charging">Nígbà tí ó bá ń gba agbára</string>
     <string name="settings_indexing_charging_summary">Ó dúró de ẹ̀rọ agbára kí ó tó ṣàyẹ̀wò fọ́tò tuntun</string>
+    <string name="settings_indexing_night">Lálẹ́</string>
+    <string name="settings_indexing_night_summary">Ń ṣàyẹ̀wò lóru nìkan (10 PM – 6 AM)</string>
     <string name="settings_indexing_night_charging">Lálẹ́ nígbà tí ó bá ń gba agbára</string>
     <string name="settings_indexing_night_charging_summary">Ń ṣàyẹ̀wò lóru nìkan (10 PM – 6 AM) nígbà tí ó bá wà lórí agbára</string>
     <string name="settings_indexing_resume">Tan án padà</string>

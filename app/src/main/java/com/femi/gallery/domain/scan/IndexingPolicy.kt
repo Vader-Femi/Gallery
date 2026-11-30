@@ -12,6 +12,9 @@ enum class IndexingSchedule {
     /** Only index automatically while the device is plugged in. */
     WhileCharging,
 
+    /** Only index automatically overnight (10:00 PM - 6:00 AM). */
+    AtNight,
+
     /** Only index automatically overnight (10:00 PM - 6:00 AM) while plugged in. */
     AtNightWhileCharging,
 }
@@ -49,7 +52,10 @@ object IndexingPolicy {
         now.hour >= NIGHT_START_HOUR || now.hour < NIGHT_END_HOUR
 
     fun requiresCharging(schedule: IndexingSchedule): Boolean =
-        schedule != IndexingSchedule.Anytime
+        schedule == IndexingSchedule.WhileCharging || schedule == IndexingSchedule.AtNightWhileCharging
+
+    fun isNightOnly(schedule: IndexingSchedule): Boolean =
+        schedule == IndexingSchedule.AtNight || schedule == IndexingSchedule.AtNightWhileCharging
 
     fun isEffectivelyPaused(
         paused: Boolean,
@@ -84,6 +90,7 @@ object IndexingPolicy {
         return when (schedule) {
             IndexingSchedule.Anytime -> true
             IndexingSchedule.WhileCharging -> isCharging
+            IndexingSchedule.AtNight -> isInNightWindow(now)
             IndexingSchedule.AtNightWhileCharging -> isCharging && isInNightWindow(now)
         }
     }
@@ -109,6 +116,8 @@ object IndexingPolicy {
             IndexingSchedule.Anytime -> IndexingLiveState.Active
             IndexingSchedule.WhileCharging ->
                 if (isCharging) IndexingLiveState.Active else IndexingLiveState.WaitingForCharger
+            IndexingSchedule.AtNight ->
+                if (isInNightWindow(nowTime)) IndexingLiveState.Active else IndexingLiveState.WaitingForNight
             IndexingSchedule.AtNightWhileCharging -> when {
                 isInNightWindow(nowTime) ->
                     if (isCharging) IndexingLiveState.Active else IndexingLiveState.WaitingForCharger
