@@ -168,7 +168,7 @@ It is a personal project, developed and tested on a **Pixel 7 running Android 17
   - [x] 1c. Haptics for dialogs: the confirm button gives a confirming tap, the others a light click (patch 141)
   - [x] 2a. Theme foundation (patches 139 and 140): `MaterialExpressiveTheme`; corners a step rounder (8, 12, 16, 20 and 28 dp); app bars are a tonal band over the flat list and one tone higher once content scrolls under them, as in Google Docs. A first try with a gradient backdrop of the wallpaper's colours (patch 139) was dropped after it was seen on the phone: backgrounds stay flat. The menu's Discover tiles have their content centred
   - [ ] 2b. A "Pure black (OLED)" option in Settings
-  - [ ] 2c. Bolder typography with a bundled variable font
+  - [x] 2c. Typography (patch 144): Google Sans Flex, the typeface of Material 3 Expressive, bundled as one trimmed variable font (626 KB: weight, roundness and optical size; the five languages' characters, only the Yoruba ǹ falls back to the phone's font). Headlines and large titles are round-ended and bold, body, labels and small titles clean and a little heavier
   - [x] 3a. Dialogs (patch 141): all 20 dialogs go through `ExpressiveAlertDialog`: a round tonal icon above a centred title where there is one (a warning icon and the error colours for dialogs that throw something away), a filled pill for the confirm button and tonal pills for the others, which change shape as they are pressed; a source test keeps any plain `AlertDialog` or `TextButton` out of them
   - [x] 3b. Bottom sheets (patch 142): the menu, the album picker and the photo details share `ExpressiveBottomSheet` (large rounded top corners, a wide drag handle, a tick when it opens, snaps or closes), a header with a round tonal icon, and a segmented look for lists (cards with a thin gap, round on the outside of the group and nearly square between neighbours; `segmentPosition` is pure and tested); tappable cards have a spring press and a click. The "New album" row is a tonal primary card; the photo's facts are a segmented group
   - [x] 4a. Settings dropdowns (patch 143): the five choosers (language, theme, album sort, the clip model's two) are a tonal pill with a spring press and a turning arrow, and a rounded menu with the current choice marked; a click as it opens, a tick as an option is chosen
@@ -235,12 +235,23 @@ same keys; the merged manifest does **not** list `INTERNET`.
 - [ ] **Settings choosers.** Language, Theme and Album sort are tonal pills, not outlined boxes: the pill gets smaller under the
   finger, the arrow turns as the rounded menu opens (with a click), the current choice is highlighted with a check, choosing
   one ticks and the menu closes. Same in the clip model card.
+- [ ] **Typography.** Headlines and screen titles (Pictures, Albums, Settings, the sheets' headers) look round-ended and bold; body text
+  and labels clean. Check Hausa (ɓ, ɗ, ƙ), Igbo (ị, ọ, ụ, ṅ) and Yoruba (ẹ, ọ, ṣ, tone marks) in Settings and the dialogs: the
+  letters must sit on the baseline, not jump up or down; the Yoruba ǹ, drawn by the phone's font, may differ slightly.
 - [ ] **Selection.** Select, deselect and select all; with TalkBack on, items are announced as selected.
 - [ ] **Open from another app.** A photo and a video from a file manager or a chat: the single-photo viewer opens, "Open
   Gallery" goes to the normal gallery.
 - [ ] **Open several from another app.** From a chat or a file manager with several photos selected: you can swipe through
   exactly those (the counter shows 2 / 5); a video among them has a play button; after watching one, you are back on the
   page you were on. A single photo still opens alone. No photo of your library appears that the sender did not send.
+
+
+### Credits
+
+- **Google Sans Flex** (c) The Google Sans Flex Authors, SIL Open Font License 1.1: the app's typeface. The licence text is in
+  `app/src/main/assets/licenses/GoogleSansFlex-OFL.txt`. The bundled file is the released font from the Google Fonts
+  repository, reduced with fontTools to weight 200 to 900, roundness 0 to 100, optical size 8 to 72, normal width and no italic, and to
+  the characters of the app's languages (the original is 3.9 MB, this one 626 KB; `BundledFontTest` keeps it that way).
 
 ---
 
@@ -549,6 +560,7 @@ The app was built incrementally as a series of reviewable patches, applied one a
 | 141 | Expressive dialogs: tonal icon, filled and tonal pill buttons, haptics | A new `ExpressiveAlertDialog` and `ExpressiveDialogButton` replace the 20 plain `AlertDialog`s and their `TextButton`s: a round tonal icon above a centred title where there is one (dialogs that throw something away get a warning icon and the error colours: replace the original, discard edits, clear markup, erase face data, restore from a backup that loses data), a filled pill for the confirm button and tonal pills for the others (they change shape as they are pressed, the shapes of the expressive buttons), a confirming tap on the confirm button and a light click on the others. The wrapper tells each button its role, so the call sites changed by a word. `ExpressiveDialogGuardTest` fails if a plain `AlertDialog` or a `TextButton` inside a dialog comes back (mutation-checked). Not compiled here (Compose) |
 | 142 | Expressive bottom sheets: shared frame, header, segmented lists, spring press | The menu, the album picker and the photo details use one `ExpressiveBottomSheet` (32 dp top corners, a wider handle, a tonal container, a tick when it opens, snaps or closes) and a `SheetHeader` (headline with a round tonal icon). Lists use a segmented look, `segmentShape(segmentPosition(index, count))`: cards 2 dp apart, 20 dp corners on the outside of the group and 4 dp where two meet (the position rule is pure, 4 tests). Pressable cards use `springyPress` (a small spring scale from the expressive motion scheme) and give a click. The picker's "New album" is a tonal primary card above the albums; the details' facts are one group of cards. Not compiled here (Compose) |
 | 143 | Settings dropdowns: a tonal pill and a rounded menu | `SettingDropdown`, used by the five choosers in Settings and the clip model card, no longer shows an outlined text field: the current choice is a tonal pill (secondary container) with a spring press and an arrow that turns as the menu opens, and the menu is a rounded card with the current option highlighted and checked; a click as it opens, a tick as an option is chosen. The call sites did not change. Not compiled here (Compose) |
+| 144 | Typography: Google Sans Flex, bundled and trimmed | The typeface of Material 3 Expressive, from the Google Fonts repository (SIL OFL, the licence is bundled), as one variable file trimmed with fontTools from 3.9 MB to 626 KB (weight 200 to 900, roundness, optical size, no italic, the characters of the five languages; only the Yoruba ǹ falls back to the phone's font). Two families from it: a clean one for body, labels and small titles (optical size 16, roundness 0), a rounder and bolder one for headlines and large titles (optical size 40, roundness 100); labels and small titles are now semi-bold. `BundledFontTest` keeps the licence with the font and the file trimmed; `gen_r.py` knows `R.font`. Not compiled here (Compose) |
 
 Between patches, pull requests #1–#6 tuned the timeline, albums, search, viewer, Locked folder and batch actions (smoother scrolling and thumbnails, album names by bucket id, search parsing and interaction fixes, viewer chrome and video layout, hardened Locked-folder restore, parallel batch operations).
 
