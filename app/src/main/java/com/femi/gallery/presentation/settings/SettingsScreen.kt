@@ -118,6 +118,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
+import com.femi.gallery.presentation.common.ExpressiveToggleGroup
 
 private data class LanguageOption(
     val tag: String,
@@ -223,7 +224,6 @@ fun SettingsScreen(
     var languageExpanded by remember { mutableStateOf(false) }
 
     val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    var themeExpanded by remember { mutableStateOf(false) }
 
     val autoplayEnabled by viewModel.autoplayVideos.collectAsStateWithLifecycle()
     val muteEnabled by viewModel.muteVideos.collectAsStateWithLifecycle()
@@ -288,7 +288,6 @@ fun SettingsScreen(
     var showEraseFaces by remember { mutableStateOf(false) }
 
     val currentSortOption by viewModel.albumSortOption.collectAsStateWithLifecycle()
-    var sortExpanded by remember { mutableStateOf(false) }
 
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     var showHideAlbumsDialog by remember { mutableStateOf(false) }
@@ -313,14 +312,6 @@ fun SettingsScreen(
 
     val selectedLanguageName = stringResource(
         languageOptions.find { it.tag == selectedTag }?.nameRes ?: R.string.language_system
-    )
-
-    val selectedThemeName = stringResource(
-        themeOptions.find { it.mode == currentThemeMode }?.nameRes ?: R.string.theme_system
-    )
-
-    val selectedSortName = stringResource(
-        sortOptions.find { it.option == currentSortOption }?.nameRes ?: R.string.settings_album_sort_recency
     )
 
     val deletedCount by viewModel.deletedEmptyAlbumsCount.collectAsStateWithLifecycle()
@@ -442,16 +433,10 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_theme),
                                 summary = stringResource(R.string.settings_theme_summary),
                             )
-                            SettingDropdown(
-                                selectedName = selectedThemeName,
-                                expanded = themeExpanded,
-                                onExpandedChange = { themeExpanded = it },
-                                items = themeOptions.map { stringResource(it.nameRes) },
-                                onItemSelected = { index ->
-                                    val option = themeOptions[index]
-                                    themeExpanded = false
-                                    viewModel.setThemeMode(option.mode)
-                                },
+                            ExpressiveToggleGroup(
+                                options = themeOptions.map { stringResource(it.nameRes) },
+                                selectedIndex = themeOptions.indexOfFirst { it.mode == currentThemeMode }.coerceAtLeast(0),
+                                onSelect = { index -> viewModel.setThemeMode(themeOptions[index].mode) },
                             )
                         }
                     }
@@ -491,16 +476,10 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_album_sort),
                                 summary = stringResource(R.string.settings_album_sort_summary),
                             )
-                            SettingDropdown(
-                                selectedName = selectedSortName,
-                                expanded = sortExpanded,
-                                onExpandedChange = { sortExpanded = it },
-                                items = sortOptions.map { stringResource(it.nameRes) },
-                                onItemSelected = { index ->
-                                    val option = sortOptions[index]
-                                    sortExpanded = false
-                                    viewModel.setAlbumSortOption(option.option)
-                                },
+                            ExpressiveToggleGroup(
+                                options = sortOptions.map { stringResource(it.nameRes) },
+                                selectedIndex = sortOptions.indexOfFirst { it.option == currentSortOption }.coerceAtLeast(0),
+                                onSelect = { index -> viewModel.setAlbumSortOption(sortOptions[index].option) },
                             )
                         }
                     }
@@ -941,16 +920,20 @@ fun SettingSwitchCard(
         onCheckedChange(on)
         haptic.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
     }
+    val interaction = remember { MutableInteractionSource() }
     Surface(
+        onClick = { toggle(!checked) },
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .springyPress(interaction),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { toggle(!checked) }
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -985,16 +968,24 @@ fun SettingActionCard(
     summary: String,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .springyPress(interaction),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
