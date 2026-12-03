@@ -1,0 +1,429 @@
+From 14a64696a0f34dbe0007bbead4e9c4763680d738 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Thu, 3 Dec 2026 06:18:53 +0000
+Subject: [PATCH] Patch 145: Settings: connected toggle buttons for theme and
+ sort, spring cards
+
+The Settings choices that have three short options are now connected buttons, as in the list/grid switch of the Google Docs screenshots: ExpressiveToggleGroup (a thin gap between buttons, the chosen one a filled primary pill with a check, the others tonal and nearly square where they meet a neighbour). The corners of every button animate on the motion scheme's spring as the choice moves (held at zero or more, since a spring can overshoot), the colours cross-fade, a tick is felt, and a button gets smaller under the finger. toggleCorners, the rule for the corners, is pure and tested (5 tests). It is built by hand and not from the library's connected button group, whose API I could not confirm for the project's Material version. Theme and Album sort use it; the language and the indexing choosers have longer labels and stay dropdowns. The switch card and the action card are now pressable surfaces with the spring press (the action card gives a click). Tests (620) and type-check pass; Compose, not compiled here, to be judged on the phone.
+---
+ README.md                                     |   7 +-
+ .../common/ExpressiveToggleGroup.kt           | 150 ++++++++++++++++++
+ .../presentation/common/ToggleGroupShape.kt   |  20 +++
+ .../presentation/settings/SettingsScreen.kt   |  59 +++----
+ .../common/ToggleGroupShapeTest.kt            |  39 +++++
+ tools/verify/test.sh                          |   2 +-
+ 6 files changed, 241 insertions(+), 36 deletions(-)
+ create mode 100644 app/src/main/java/com/femi/gallery/presentation/common/ExpressiveToggleGroup.kt
+ create mode 100644 app/src/main/java/com/femi/gallery/presentation/common/ToggleGroupShape.kt
+ create mode 100644 app/src/test/java/com/femi/gallery/presentation/common/ToggleGroupShapeTest.kt
+
+diff --git a/README.md b/README.md
+index 0af1f9a..06c5435 100644
+--- a/README.md
++++ b/README.md
+@@ -172,7 +172,8 @@ It is a personal project, developed and tested on a **Pixel 7 running Android 17
+   - [x] 3a. Dialogs (patch 141): all 20 dialogs go through `ExpressiveAlertDialog`: a round tonal icon above a centred title where there is one (a warning icon and the error colours for dialogs that throw something away), a filled pill for the confirm button and tonal pills for the others, which change shape as they are pressed; a source test keeps any plain `AlertDialog` or `TextButton` out of them
+   - [x] 3b. Bottom sheets (patch 142): the menu, the album picker and the photo details share `ExpressiveBottomSheet` (large rounded top corners, a wide drag handle, a tick when it opens, snaps or closes), a header with a round tonal icon, and a segmented look for lists (cards with a thin gap, round on the outside of the group and nearly square between neighbours; `segmentPosition` is pure and tested); tappable cards have a spring press and a click. The "New album" row is a tonal primary card; the photo's facts are a segmented group
+   - [x] 4a. Settings dropdowns (patch 143): the five choosers (language, theme, album sort, the clip model's two) are a tonal pill with a spring press and a turning arrow, and a rounded menu with the current choice marked; a click as it opens, a tick as an option is chosen
+-  - [ ] 4b. Settings, Albums, People: grouped springy cards, toggle buttons (the theme choice as connected buttons, as the list/grid toggle in Docs), a big rounded tonal action button, playful empty states
++  - [x] 4b. Settings choices and cards (patch 145): Theme and Album sort are connected toggle buttons (the chosen one is a filled pill with a check, the others tonal and square where they meet, the corners morph on a spring as the choice moves, a tick), built by hand from `toggleCorners` (pure, tested) so they do not depend on a library version; the switch and action cards have the spring press and a click. The long choosers (language, the indexing ones) stay dropdowns
++  - [ ] 4c. Albums and People: the same cards, playful empty states
+   - [ ] 5. Viewer, editor and trim controls
+ 
+ **Out of scope**
+@@ -238,6 +239,9 @@ same keys; the merged manifest does **not** list `INTERNET`.
+ - [ ] **Typography.** Headlines and screen titles (Pictures, Albums, Settings, the sheets' headers) look round-ended and bold; body text
+   and labels clean. Check Hausa (ɓ, ɗ, ƙ), Igbo (ị, ọ, ụ, ṅ) and Yoruba (ẹ, ọ, ṣ, tone marks) in Settings and the dialogs: the
+   letters must sit on the baseline, not jump up or down; the Yoruba ǹ, drawn by the phone's font, may differ slightly.
++- [ ] **Settings controls.** Theme and Album sort: three connected buttons, the chosen one a filled pill with a check; tapping another
++  morphs the corners and ticks; the language and the indexing choosers are still dropdowns. The switch and action cards get smaller
++  under the finger and bounce back.
+ - [ ] **Selection.** Select, deselect and select all; with TalkBack on, items are announced as selected.
+ - [ ] **Open from another app.** A photo and a video from a file manager or a chat: the single-photo viewer opens, "Open
+   Gallery" goes to the normal gallery.
+@@ -561,6 +565,7 @@ The app was built incrementally as a series of reviewable patches, applied one a
+ | 142 | Expressive bottom sheets: shared frame, header, segmented lists, spring press | The menu, the album picker and the photo details use one `ExpressiveBottomSheet` (32 dp top corners, a wider handle, a tonal container, a tick when it opens, snaps or closes) and a `SheetHeader` (headline with a round tonal icon). Lists use a segmented look, `segmentShape(segmentPosition(index, count))`: cards 2 dp apart, 20 dp corners on the outside of the group and 4 dp where two meet (the position rule is pure, 4 tests). Pressable cards use `springyPress` (a small spring scale from the expressive motion scheme) and give a click. The picker's "New album" is a tonal primary card above the albums; the details' facts are one group of cards. Not compiled here (Compose) |
+ | 143 | Settings dropdowns: a tonal pill and a rounded menu | `SettingDropdown`, used by the five choosers in Settings and the clip model card, no longer shows an outlined text field: the current choice is a tonal pill (secondary container) with a spring press and an arrow that turns as the menu opens, and the menu is a rounded card with the current option highlighted and checked; a click as it opens, a tick as an option is chosen. The call sites did not change. Not compiled here (Compose) |
+ | 144 | Typography: Google Sans Flex, bundled and trimmed | The typeface of Material 3 Expressive, from the Google Fonts repository (SIL OFL, the licence is bundled), as one variable file trimmed with fontTools from 3.9 MB to 626 KB (weight 200 to 900, roundness, optical size, no italic, the characters of the five languages; only the Yoruba ǹ falls back to the phone's font). Two families from it: a clean one for body, labels and small titles (optical size 16, roundness 0), a rounder and bolder one for headlines and large titles (optical size 40, roundness 100); labels and small titles are now semi-bold. `BundledFontTest` keeps the licence with the font and the file trimmed; `gen_r.py` knows `R.font`. Not compiled here (Compose) |
++| 145 | Settings: connected toggle buttons for theme and sort, spring cards | The Theme and Album sort choices are `ExpressiveToggleGroup`, connected buttons in the way of the list/grid switch of Google Docs: a thin gap, the chosen button a filled primary pill with a check, the others tonal and nearly square where they meet a neighbour, the four corners of each animating on the motion scheme's spring (held at zero or more, a spring can overshoot) and a tick as the choice changes. The corner rule `toggleCorners` is pure (5 tests). Hand-built, not the library's connected button group, whose API I could not confirm for the project's Material version. The switch and action cards are pressable surfaces with `springyPress`, the action card with a click. The language and indexing choosers keep the dropdown (long labels). Not compiled here (Compose) |
+ 
+ Between patches, pull requests #1–#6 tuned the timeline, albums, search, viewer, Locked folder and batch actions (smoother scrolling and thumbnails, album names by bucket id, search parsing and interaction fixes, viewer chrome and video layout, hardened Locked-folder restore, parallel batch operations).
+ 
+diff --git a/app/src/main/java/com/femi/gallery/presentation/common/ExpressiveToggleGroup.kt b/app/src/main/java/com/femi/gallery/presentation/common/ExpressiveToggleGroup.kt
+new file mode 100644
+index 0000000..42eba1d
+--- /dev/null
++++ b/app/src/main/java/com/femi/gallery/presentation/common/ExpressiveToggleGroup.kt
+@@ -0,0 +1,150 @@
++package com.femi.gallery.presentation.common
++
++import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.expandHorizontally
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.shrinkHorizontally
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Check
++import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++
++/**
++ * A choice among a few short options as connected buttons (the way the list and grid switch of Google Docs is): they sit
++ * side by side with a thin gap, the chosen one is a filled pill with a check, the others are tonal and square where they meet
++ * a neighbour. As the choice moves, the corners of the buttons morph on a spring, a tick is felt, and the button under the
++ * finger gets a little smaller.
++ */
++@OptIn(ExperimentalMaterial3ExpressiveApi::class)
++@Composable
++fun ExpressiveToggleGroup(
++    options: List<String>,
++    selectedIndex: Int,
++    onSelect: (Int) -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    val haptic = LocalHapticFeedback.current
++    Row(
++        modifier = modifier
++            .fillMaxWidth()
++            .height(ButtonHeight),
++        horizontalArrangement = Arrangement.spacedBy(2.dp),
++    ) {
++        options.forEachIndexed { index, label ->
++            ToggleSegment(
++                label = label,
++                index = index,
++                count = options.size,
++                selected = index == selectedIndex,
++                onClick = {
++                    if (index != selectedIndex) {
++                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
++                        onSelect(index)
++                    }
++                },
++            )
++        }
++    }
++}
++
++private val ButtonHeight = 48.dp
++
++@OptIn(ExperimentalMaterial3ExpressiveApi::class)
++@Composable
++private fun RowScope.ToggleSegment(
++    label: String,
++    index: Int,
++    count: Int,
++    selected: Boolean,
++    onClick: () -> Unit,
++) {
++    val radius = ButtonHeight.value / 2f
++    val corners = toggleCorners(index, count, selected, outer = radius, inner = INNER_CORNER)
++    val corner = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
++    // A spring can overshoot below zero, and a corner cannot be negative.
++    val topStart by animateDpAsState(corners.topStart.dp, corner, label = "top start")
++    val topEnd by animateDpAsState(corners.topEnd.dp, corner, label = "top end")
++    val bottomEnd by animateDpAsState(corners.bottomEnd.dp, corner, label = "bottom end")
++    val bottomStart by animateDpAsState(corners.bottomStart.dp, corner, label = "bottom start")
++    val container by animateColorAsState(
++        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
++        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
++        label = "container",
++    )
++    val content by animateColorAsState(
++        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
++        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
++        label = "content",
++    )
++    val interaction = remember { MutableInteractionSource() }
++    Surface(
++        onClick = onClick,
++        interactionSource = interaction,
++        shape = RoundedCornerShape(
++            topStart = topStart.coerceAtLeast(0.dp),
++            topEnd = topEnd.coerceAtLeast(0.dp),
++            bottomEnd = bottomEnd.coerceAtLeast(0.dp),
++            bottomStart = bottomStart.coerceAtLeast(0.dp),
++        ),
++        color = container,
++        contentColor = content,
++        modifier = Modifier
++            .weight(1f)
++            .fillMaxHeight()
++            .springyPress(interaction),
++    ) {
++        Box(contentAlignment = Alignment.Center) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                AnimatedVisibility(
++                    visible = selected,
++                    enter = fadeIn() + expandHorizontally(),
++                    exit = fadeOut() + shrinkHorizontally(),
++                ) {
++                    Icon(
++                        imageVector = Icons.Filled.Check,
++                        contentDescription = null,
++                        modifier = Modifier
++                            .padding(end = 8.dp)
++                            .size(18.dp),
++                    )
++                }
++                Text(
++                    text = label,
++                    style = MaterialTheme.typography.labelLarge,
++                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
++        }
++    }
++}
++
++private const val INNER_CORNER = 4f
+diff --git a/app/src/main/java/com/femi/gallery/presentation/common/ToggleGroupShape.kt b/app/src/main/java/com/femi/gallery/presentation/common/ToggleGroupShape.kt
+new file mode 100644
+index 0000000..2d12eb0
+--- /dev/null
++++ b/app/src/main/java/com/femi/gallery/presentation/common/ToggleGroupShape.kt
+@@ -0,0 +1,20 @@
++package com.femi.gallery.presentation.common
++
++/** The four corner radii of one button of a connected toggle group (in dp, the same unit as the sizes given). */
++data class ToggleCorners(val topStart: Float, val topEnd: Float, val bottomEnd: Float, val bottomStart: Float)
++
++/**
++ * The corners of button [index] among [count] in a connected toggle group. The buttons sit side by side with a thin gap:
++ * the outer ends of the group are fully round ([outer]), the corners that face a neighbour are nearly square
++ * ([inner]), so the run reads as one group made of parts; the selected button is a full pill ([outer] on every corner),
++ * which is what makes the choice stand out and what animates as the selection moves. Pure, so it is tested.
++ */
++fun toggleCorners(index: Int, count: Int, selected: Boolean, outer: Float, inner: Float): ToggleCorners {
++    if (selected || count <= 1) return ToggleCorners(outer, outer, outer, outer)
++    return when (segmentPosition(index, count)) {
++        SegmentPosition.First -> ToggleCorners(topStart = outer, topEnd = inner, bottomEnd = inner, bottomStart = outer)
++        SegmentPosition.Last -> ToggleCorners(topStart = inner, topEnd = outer, bottomEnd = outer, bottomStart = inner)
++        SegmentPosition.Middle -> ToggleCorners(inner, inner, inner, inner)
++        SegmentPosition.Only -> ToggleCorners(outer, outer, outer, outer)
++    }
++}
+diff --git a/app/src/main/java/com/femi/gallery/presentation/settings/SettingsScreen.kt b/app/src/main/java/com/femi/gallery/presentation/settings/SettingsScreen.kt
+index d397711..b536fa2 100644
+--- a/app/src/main/java/com/femi/gallery/presentation/settings/SettingsScreen.kt
++++ b/app/src/main/java/com/femi/gallery/presentation/settings/SettingsScreen.kt
+@@ -118,6 +118,7 @@ import java.time.LocalTime
+ import java.time.ZoneId
+ import java.util.Date
+ import kotlin.time.Duration.Companion.seconds
++import com.femi.gallery.presentation.common.ExpressiveToggleGroup
+ 
+ private data class LanguageOption(
+     val tag: String,
+@@ -223,7 +224,6 @@ fun SettingsScreen(
+     var languageExpanded by remember { mutableStateOf(false) }
+ 
+     val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+-    var themeExpanded by remember { mutableStateOf(false) }
+ 
+     val autoplayEnabled by viewModel.autoplayVideos.collectAsStateWithLifecycle()
+     val muteEnabled by viewModel.muteVideos.collectAsStateWithLifecycle()
+@@ -288,7 +288,6 @@ fun SettingsScreen(
+     var showEraseFaces by remember { mutableStateOf(false) }
+ 
+     val currentSortOption by viewModel.albumSortOption.collectAsStateWithLifecycle()
+-    var sortExpanded by remember { mutableStateOf(false) }
+ 
+     val albums by viewModel.albums.collectAsStateWithLifecycle()
+     var showHideAlbumsDialog by remember { mutableStateOf(false) }
+@@ -315,14 +314,6 @@ fun SettingsScreen(
+         languageOptions.find { it.tag == selectedTag }?.nameRes ?: R.string.language_system
+     )
+ 
+-    val selectedThemeName = stringResource(
+-        themeOptions.find { it.mode == currentThemeMode }?.nameRes ?: R.string.theme_system
+-    )
+-
+-    val selectedSortName = stringResource(
+-        sortOptions.find { it.option == currentSortOption }?.nameRes ?: R.string.settings_album_sort_recency
+-    )
+-
+     val deletedCount by viewModel.deletedEmptyAlbumsCount.collectAsStateWithLifecycle()
+     val deletedMessage = deletedCount?.let { count ->
+         if (count > 0) {
+@@ -442,16 +433,10 @@ fun SettingsScreen(
+                                 title = stringResource(R.string.settings_theme),
+                                 summary = stringResource(R.string.settings_theme_summary),
+                             )
+-                            SettingDropdown(
+-                                selectedName = selectedThemeName,
+-                                expanded = themeExpanded,
+-                                onExpandedChange = { themeExpanded = it },
+-                                items = themeOptions.map { stringResource(it.nameRes) },
+-                                onItemSelected = { index ->
+-                                    val option = themeOptions[index]
+-                                    themeExpanded = false
+-                                    viewModel.setThemeMode(option.mode)
+-                                },
++                            ExpressiveToggleGroup(
++                                options = themeOptions.map { stringResource(it.nameRes) },
++                                selectedIndex = themeOptions.indexOfFirst { it.mode == currentThemeMode }.coerceAtLeast(0),
++                                onSelect = { index -> viewModel.setThemeMode(themeOptions[index].mode) },
+                             )
+                         }
+                     }
+@@ -491,16 +476,10 @@ fun SettingsScreen(
+                                 title = stringResource(R.string.settings_album_sort),
+                                 summary = stringResource(R.string.settings_album_sort_summary),
+                             )
+-                            SettingDropdown(
+-                                selectedName = selectedSortName,
+-                                expanded = sortExpanded,
+-                                onExpandedChange = { sortExpanded = it },
+-                                items = sortOptions.map { stringResource(it.nameRes) },
+-                                onItemSelected = { index ->
+-                                    val option = sortOptions[index]
+-                                    sortExpanded = false
+-                                    viewModel.setAlbumSortOption(option.option)
+-                                },
++                            ExpressiveToggleGroup(
++                                options = sortOptions.map { stringResource(it.nameRes) },
++                                selectedIndex = sortOptions.indexOfFirst { it.option == currentSortOption }.coerceAtLeast(0),
++                                onSelect = { index -> viewModel.setAlbumSortOption(sortOptions[index].option) },
+                             )
+                         }
+                     }
+@@ -941,16 +920,20 @@ fun SettingSwitchCard(
+         onCheckedChange(on)
+         haptic.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+     }
++    val interaction = remember { MutableInteractionSource() }
+     Surface(
++        onClick = { toggle(!checked) },
++        interactionSource = interaction,
+         shape = MaterialTheme.shapes.large,
+         color = MaterialTheme.colorScheme.surfaceContainer,
+         tonalElevation = 2.dp,
+-        modifier = Modifier.fillMaxWidth(),
++        modifier = Modifier
++            .fillMaxWidth()
++            .springyPress(interaction),
+     ) {
+         Row(
+             modifier = Modifier
+                 .fillMaxWidth()
+-                .clickable { toggle(!checked) }
+                 .padding(20.dp),
+             verticalAlignment = Alignment.CenterVertically,
+             horizontalArrangement = Arrangement.spacedBy(16.dp),
+@@ -985,16 +968,24 @@ fun SettingActionCard(
+     summary: String,
+     onClick: () -> Unit,
+ ) {
++    val interaction = remember { MutableInteractionSource() }
++    val haptic = LocalHapticFeedback.current
+     Surface(
++        onClick = {
++            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
++            onClick()
++        },
++        interactionSource = interaction,
+         shape = MaterialTheme.shapes.large,
+         color = MaterialTheme.colorScheme.surfaceContainer,
+         tonalElevation = 2.dp,
+-        modifier = Modifier.fillMaxWidth(),
++        modifier = Modifier
++            .fillMaxWidth()
++            .springyPress(interaction),
+     ) {
+         Row(
+             modifier = Modifier
+                 .fillMaxWidth()
+-                .clickable(onClick = onClick)
+                 .padding(20.dp),
+             verticalAlignment = Alignment.CenterVertically,
+             horizontalArrangement = Arrangement.spacedBy(16.dp),
+diff --git a/app/src/test/java/com/femi/gallery/presentation/common/ToggleGroupShapeTest.kt b/app/src/test/java/com/femi/gallery/presentation/common/ToggleGroupShapeTest.kt
+new file mode 100644
+index 0000000..f90ed79
+--- /dev/null
++++ b/app/src/test/java/com/femi/gallery/presentation/common/ToggleGroupShapeTest.kt
+@@ -0,0 +1,39 @@
++package com.femi.gallery.presentation.common
++
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++class ToggleGroupShapeTest {
++
++    private val outer = 24f
++    private val inner = 4f
++
++    private fun corners(index: Int, count: Int, selected: Boolean) = toggleCorners(index, count, selected, outer, inner)
++
++    @Test
++    fun theSelectedButtonIsAFullPillWhereverItIs() {
++        val pill = ToggleCorners(outer, outer, outer, outer)
++        for (index in 0 until 3) assertEquals(pill, corners(index, 3, selected = true))
++    }
++
++    @Test
++    fun theFirstButtonIsRoundAtTheStartAndSquareWhereItMeetsItsNeighbour() {
++        assertEquals(ToggleCorners(topStart = outer, topEnd = inner, bottomEnd = inner, bottomStart = outer), corners(0, 3, false))
++    }
++
++    @Test
++    fun theLastButtonIsRoundAtTheEndAndSquareWhereItMeetsItsNeighbour() {
++        assertEquals(ToggleCorners(topStart = inner, topEnd = outer, bottomEnd = outer, bottomStart = inner), corners(2, 3, false))
++    }
++
++    @Test
++    fun aMiddleButtonIsSquareOnAllCorners() {
++        assertEquals(ToggleCorners(inner, inner, inner, inner), corners(1, 3, false))
++        assertEquals(ToggleCorners(inner, inner, inner, inner), corners(2, 4, false))
++    }
++
++    @Test
++    fun aLoneButtonIsAlwaysAPill() {
++        assertEquals(ToggleCorners(outer, outer, outer, outer), corners(0, 1, false))
++    }
++}
+diff --git a/tools/verify/test.sh b/tools/verify/test.sh
+index 8fb111d..a86ff3f 100755
+--- a/tools/verify/test.sh
++++ b/tools/verify/test.sh
+@@ -18,7 +18,7 @@ J="$APP/src/main/java/com/femi/gallery"
+ T="$APP/src/test/java/com/femi/gallery"
+ SOURCES=()
+ while IFS= read -r f; do SOURCES+=("$f"); done < <(find "$J/domain" -name '*.kt' -not -path '*/domain/repository/*' -not -path '*/domain/usecase/*')
+-for f in "$J"/presentation/stories/StoryTitles.kt "$J"/presentation/viewer/MediaStripMath.kt "$J"/presentation/viewer/ViewerDragMath.kt "$J"/presentation/viewer/DetailsFormat.kt "$J"/core/perf/FrameStats.kt "$J"/core/haptics/HapticThrottle.kt "$J"/presentation/common/SegmentPosition.kt "$J"/domain/repository/EditRepository.kt "$J"/domain/usecase/EditUseCases.kt "$J"/data/db/Rows.kt "$J"/data/db/Daos.kt; do
++for f in "$J"/presentation/stories/StoryTitles.kt "$J"/presentation/viewer/MediaStripMath.kt "$J"/presentation/viewer/ViewerDragMath.kt "$J"/presentation/viewer/DetailsFormat.kt "$J"/core/perf/FrameStats.kt "$J"/core/haptics/HapticThrottle.kt "$J"/presentation/common/SegmentPosition.kt "$J"/presentation/common/ToggleGroupShape.kt "$J"/domain/repository/EditRepository.kt "$J"/domain/usecase/EditUseCases.kt "$J"/data/db/Rows.kt "$J"/data/db/Daos.kt; do
+     [ -f "$f" ] && SOURCES+=("$f")
+ done
+ TESTS=()
+-- 
+2.43.0
+
