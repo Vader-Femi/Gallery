@@ -89,6 +89,8 @@ import androidx.compose.material3.ElevatedAssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import java.time.LocalDate
+import androidx.compose.material.icons.outlined.Search
+import com.femi.gallery.presentation.common.EmptyState
 
 /** Suggestion chips: the label shown, and the (English) query it fills in. */
 private val Suggestions = listOf(
@@ -190,12 +192,11 @@ fun SearchScreen(
                     }
 
                     items.itemCount == 0 && items.loadState.refresh !is LoadState.Loading -> {
-                        Text(
+                        EmptyState(
                             text = stringResource(R.string.search_no_results),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(32.dp),
+                            icon = Icons.Outlined.Search,
+                            fillSpace = false,
+                            modifier = Modifier.align(Alignment.Center),
                         )
                     }
 

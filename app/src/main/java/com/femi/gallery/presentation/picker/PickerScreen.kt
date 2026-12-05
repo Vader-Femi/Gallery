@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -157,7 +158,7 @@ fun PickerScreen(
                             } else null,
                             viewed = viewerSession.viewedFor("picker"),
                             onViewedConsumed = viewerSession::consumeViewed,
-                            emptyContent = { EmptyState(stringResource(R.string.picker_empty)) },
+                            emptyContent = { EmptyState(stringResource(R.string.picker_empty), icon = Icons.Outlined.PhotoLibrary) },
                         )
                     }
 

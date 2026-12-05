@@ -64,6 +64,7 @@ import com.femi.gallery.presentation.selection.toggleSectionSelection
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.AutoStories
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -226,7 +227,7 @@ fun StoryScreen(
                         },
                         viewed = viewed,
                         onViewedConsumed = onViewedConsumed,
-                        emptyContent = { EmptyState(stringResource(R.string.story_empty)) },
+                        emptyContent = { EmptyState(stringResource(R.string.story_empty), icon = Icons.Outlined.AutoStories) },
                     )
                 }
             }

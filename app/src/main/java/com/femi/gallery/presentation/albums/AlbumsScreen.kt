@@ -75,6 +75,9 @@ import com.femi.gallery.presentation.common.ViewedMedia
 import com.femi.gallery.presentation.common.pinchToChangeColumns
 import com.femi.gallery.presentation.selection.NameDialog
 import com.femi.gallery.presentation.selection.SelectionHost
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.femi.gallery.presentation.common.springyPress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,6 +202,7 @@ fun AlbumsScreen(
                     if (albums.isEmpty()) {
                         EmptyState(
                             text = stringResource(R.string.albums_empty),
+                            icon = Icons.Outlined.PhotoAlbum,
                             modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
                         )
                     } else if (leftPaneWidth < 320.dp) {
@@ -292,6 +296,7 @@ fun AlbumsScreen(
                 } else {
                     EmptyState(
                         text = stringResource(R.string.albums_empty),
+                        icon = Icons.Outlined.PhotoAlbum,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -312,6 +317,7 @@ fun AlbumsScreen(
             if (albums.isEmpty()) {
                 EmptyState(
                     text = stringResource(R.string.albums_empty),
+                    icon = Icons.Outlined.PhotoAlbum,
                     modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
                 )
             } else {
@@ -469,6 +475,8 @@ private fun AlbumCard(
     val canRename = album.bucketId !in setOf(SpecialAlbums.FAVORITES, SpecialAlbums.TRASH, SpecialAlbums.LOCKED) &&
         AlbumPaths.canRename(album.relativePath)
 
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(20.dp)
     val selectionModifier = if (isSelected) {
         Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
@@ -477,10 +485,22 @@ private fun AlbumCard(
     }
 
     Column(
-        modifier = Modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = { if (canRename) menuOpen = true },
-        ),
+        modifier = Modifier
+            .springyPress(interaction)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onClick()
+                },
+                onLongClick = {
+                    if (canRename) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuOpen = true
+                    }
+                },
+            ),
     ) {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(

@@ -38,6 +38,8 @@ import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,7 +123,7 @@ fun ImagesScreen(
                 },
                 viewed = viewed,
                 onViewedConsumed = onViewedConsumed,
-                emptyContent = { EmptyState(stringResource(R.string.images_empty)) },
+                emptyContent = { EmptyState(stringResource(R.string.images_empty), icon = Icons.Outlined.Image) },
             )
         }
 

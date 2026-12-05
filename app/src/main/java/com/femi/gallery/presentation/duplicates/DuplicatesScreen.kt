@@ -66,6 +66,7 @@ import com.femi.gallery.domain.model.MediaItem
 import com.femi.gallery.presentation.common.EmptyState
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.selection.WriteRequestHandler
+import androidx.compose.material.icons.outlined.ContentCopy
 
 private val ThumbnailSize = 104.dp
 private const val ThumbnailPixels = 256
@@ -193,7 +194,7 @@ private fun GroupsScreen(
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
             when {
                 state.scanning -> Scanning(state.progress)
-                state.groups.isEmpty() -> EmptyState(text = stringResource(texts.none))
+                state.groups.isEmpty() -> EmptyState(text = stringResource(texts.none), icon = Icons.Outlined.ContentCopy)
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),

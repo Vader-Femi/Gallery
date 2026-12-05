@@ -42,6 +42,7 @@ import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
+import androidx.compose.material.icons.outlined.Map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,7 +132,7 @@ fun PlaceScreen(
                 },
                 viewed = viewed,
                 onViewedConsumed = onViewedConsumed,
-                emptyContent = { EmptyState(stringResource(R.string.place_empty)) },
+                emptyContent = { EmptyState(stringResource(R.string.place_empty), icon = Icons.Outlined.Map) },
             )
         }
 

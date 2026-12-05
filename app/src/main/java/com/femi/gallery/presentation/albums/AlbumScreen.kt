@@ -56,6 +56,10 @@ import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.lockedActions
 import com.femi.gallery.presentation.selection.recycleBinActions
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoAlbum
 
 @Composable
 fun AlbumScreen(
@@ -163,6 +167,12 @@ private fun AlbumContent(
                 viewModel.isLocked -> stringResource(R.string.locked_empty)
                 else -> stringResource(R.string.album_empty)
             }
+            val emptyIcon = when {
+                viewModel.isRecycleBin -> Icons.Outlined.Delete
+                viewModel.isFavorites -> Icons.Outlined.FavoriteBorder
+                viewModel.isLocked -> Icons.Outlined.Lock
+                else -> Icons.Outlined.PhotoAlbum
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -227,7 +237,7 @@ private fun AlbumContent(
                     },
                     viewed = viewed,
                     onViewedConsumed = onViewedConsumed,
-                    emptyContent = { EmptyState(emptyText) },
+                    emptyContent = { EmptyState(emptyText, icon = emptyIcon) },
                 )
             }
         }
