@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import com.femi.gallery.presentation.common.WindowWidthBreakpoints
 import com.femi.gallery.presentation.common.shareUris
+import com.femi.gallery.presentation.common.springyPress
 import android.util.Log
 import android.view.LayoutInflater
 import android.widget.Toast
@@ -29,17 +30,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.zIndex
@@ -48,13 +45,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -70,10 +65,7 @@ import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Wallpaper
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -101,7 +93,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -149,10 +140,6 @@ import com.femi.gallery.presentation.selection.SelectionHost
 import com.femi.gallery.presentation.selection.lockWithScreenLockCheck
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import androidx.media3.common.MediaItem as PlayerMediaItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -495,7 +482,7 @@ private fun ViewerContent(
                     .renderAboveSharedElements(zIndex = 1f)
                     .graphicsLayer { alpha = drag.chromeAlpha },
             ) {
-                if (current != null) TopBar(item = current, onBack = onBack)
+                if (current != null) ViewerTopBar(item = current, onBack = onBack)
             }
 
             AnimatedVisibility(
@@ -629,12 +616,20 @@ private fun ViewerContent(
                                 exit = fadeOut() + scaleOut(),
                                 modifier = Modifier.align(Alignment.Center),
                             ) {
+                                val motionInteraction = remember { MutableInteractionSource() }
                                 Surface(
-                                    onClick = { isMotionPlaying = !isMotionPlaying },
-                                    shape = RoundedCornerShape(50),
+                                    onClick = {
+                                        haptic.performHapticFeedback(
+                                            if (isMotionPlaying) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                                        )
+                                        isMotionPlaying = !isMotionPlaying
+                                    },
+                                    interactionSource = motionInteraction,
+                                    shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                     shadowElevation = 4.dp,
+                                    modifier = Modifier.springyPress(motionInteraction),
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -663,12 +658,17 @@ private fun ViewerContent(
                                 exit = fadeOut() + scaleOut(),
                                 modifier = Modifier.align(Alignment.CenterEnd),
                             ) {
+                                val textInteraction = remember { MutableInteractionSource() }
                                 Surface(
-                                    onClick = { viewModel.showDetails(current, scrollToText = true) },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                        viewModel.showDetails(current, scrollToText = true)
+                                    },
+                                    interactionSource = textInteraction,
                                     shape = CircleShape,
                                     color = Color(0xFFFFD600),
                                     shadowElevation = 4.dp,
-                                    modifier = Modifier.size(38.dp),
+                                    modifier = Modifier.size(38.dp).springyPress(textInteraction),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -719,7 +719,7 @@ private fun ViewerContent(
                                 )
                             }
                         }
-                        ActionBar(primaryActions = cachedPrimary, overflowActions = cachedOverflow)
+                        ViewerActionBar(primaryActions = cachedPrimary, overflowActions = cachedOverflow)
                     }
                 }
             }
@@ -1091,50 +1091,60 @@ private fun VideoControlsOverlay(
 ) {
     val containerBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
     val contentColor = MaterialTheme.colorScheme.onSurface
+    val haptic = LocalHapticFeedback.current
+    val playInteraction = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        // Bottom Center: Capsule with play/pause and time
-        Row(
+        // Bottom Center: pill with play/pause and time
+        Surface(
+            onClick = {
+                haptic.performHapticFeedback(if (isPlaying) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                onTogglePlayPause()
+            },
+            interactionSource = playInteraction,
+            shape = CircleShape,
+            color = containerBg,
+            contentColor = contentColor,
             modifier = Modifier
                 .align(Alignment.Center)
-                .background(containerBg, RoundedCornerShape(50))
-                .clickable(onClick = onTogglePlayPause)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .springyPress(playInteraction),
         ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = stringResource(if (isPlaying) R.string.viewer_pause else R.string.viewer_play),
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = "${formatVideoTime(currentPositionMs())} / ${formatVideoTime(durationMs())}",
-                color = contentColor,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(if (isPlaying) R.string.viewer_pause else R.string.viewer_play),
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "${formatVideoTime(currentPositionMs())} / ${formatVideoTime(durationMs())}",
+                    color = contentColor,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
 
         // Bottom Right: Mute toggle
-        IconButton(
+        ViewerIconButton(
+            icon = if (isMuted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+            contentDescription = stringResource(if (isMuted) R.string.viewer_unmute else R.string.viewer_mute),
             onClick = onToggleMute,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .size(40.dp)
-                .background(containerBg, CircleShape),
-        ) {
-            Icon(
-                imageVector = if (isMuted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                contentDescription = stringResource(if (isMuted) R.string.viewer_unmute else R.string.viewer_mute),
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+            modifier = Modifier.align(Alignment.CenterEnd),
+            width = 44.dp,
+            height = 44.dp,
+            containerColor = containerBg,
+            contentColor = contentColor,
+            iconSize = 20.dp,
+            haptic = if (isMuted) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+        )
     }
 }
 
@@ -1148,85 +1158,6 @@ private fun thumbnailRequest(context: Context, item: MediaItem): ImageRequest =
         .size(ThumbnailRequestSize)
         .placeholderMemoryCacheKey(GridThumbnails.keyFor(item.id))
         .build()
-
-@Composable
-private fun TopBar(item: MediaItem, onBack: () -> Unit) {
-    val formatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy · h:mm a", Locale.getDefault()) }
-    val title = remember(item.dateTakenMillis) {
-        Instant.ofEpochMilli(item.dateTakenMillis).atZone(ZoneId.systemDefault()).format(formatter)
-    }
-    val surface = MaterialTheme.colorScheme.surface
-    val contentColor = MaterialTheme.colorScheme.onSurface
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(surface)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.viewer_back),
-                tint = contentColor,
-            )
-        }
-        Text(text = title, color = contentColor, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-private class ViewerAction(
-    val icon: ImageVector,
-    val label: String,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun ActionBar(primaryActions: List<ViewerAction>, overflowActions: List<ViewerAction> = emptyList()) {
-    val surface = MaterialTheme.colorScheme.surface
-    val contentColor = MaterialTheme.colorScheme.onSurface
-    var moreExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(surface)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        primaryActions.forEach { action ->
-            IconButton(onClick = action.onClick) {
-                Icon(action.icon, action.label, tint = contentColor)
-            }
-        }
-        
-        if (overflowActions.isNotEmpty()) {
-            Box {
-                IconButton(onClick = { moreExpanded = true }) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more), tint = contentColor)
-                }
-                DropdownMenu(
-                    expanded = moreExpanded,
-                    onDismissRequest = { moreExpanded = false }
-                ) {
-                    overflowActions.forEach { action ->
-                        DropdownMenuItem(
-                            text = { Text(action.label) },
-                            onClick = {
-                                moreExpanded = false
-                                action.onClick()
-                            },
-                            leadingIcon = { Icon(action.icon, contentDescription = null) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** Hides the system bars while the viewer chrome is hidden; a swipe from the edge brings them back. */
 @Composable
