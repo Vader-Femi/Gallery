@@ -96,6 +96,7 @@
 
         <ImageButton
             android:id="@id/exo_repeat_toggle"
+            android:stateListAnimator="@animator/expressive_press"
             style="@style/ExoStyledControls.Button.Bottom.RepeatToggle"
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -106,6 +107,7 @@
 
         <ImageButton
             android:id="@id/exo_subtitle"
+            android:stateListAnimator="@animator/expressive_press"
             style="@style/ExoStyledControls.Button.Bottom.CC"
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -116,6 +118,7 @@
 
         <ImageButton
             android:id="@id/exo_playback_speed"
+            android:stateListAnimator="@animator/expressive_press"
             style="@style/ExoStyledControls.Button.Bottom"
             android:src="@drawable/exo_ic_speed"
             android:layout_width="44dp"
@@ -127,6 +130,7 @@
 
         <ImageButton
             android:id="@id/exo_audio_track"
+            android:stateListAnimator="@animator/expressive_press"
             style="@style/ExoStyledControls.Button.Bottom.AudioTrack"
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -137,6 +141,7 @@
 
         <ImageButton
             android:id="@id/exo_fullscreen"
+            android:stateListAnimator="@animator/expressive_press"
             style="@style/ExoStyledControls.Button.Bottom.FullScreen"
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -147,6 +152,7 @@
 
         <ImageButton
             android:id="@id/exo_overflow_show"
+            android:stateListAnimator="@animator/expressive_press"
             style="@style/ExoStyledControls.Button.Bottom.OverflowShow"
             android:layout_width="44dp"
             android:layout_height="44dp"
@@ -215,6 +221,7 @@
 
     <Button
         android:id="@id/exo_rew_with_amount"
+        android:stateListAnimator="@animator/expressive_press"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:singleLine="false"
@@ -228,6 +235,7 @@
 
     <ImageButton
         android:id="@id/exo_play_pause"
+        android:stateListAnimator="@animator/expressive_press"
         style="@style/ExoStyledControls.Button.Center.PlayPause"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -237,6 +245,7 @@
 
     <Button
         android:id="@id/exo_ffwd_with_amount"
+        android:stateListAnimator="@animator/expressive_press"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:singleLine="false"

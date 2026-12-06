@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -72,6 +73,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,10 +107,12 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.femi.gallery.MainActivity
 import com.femi.gallery.R
+import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.playback.PlayerFactory
 import com.femi.gallery.playback.VideoPlaybackService
 import com.femi.gallery.presentation.common.ImmersiveMode
 import com.femi.gallery.presentation.common.LightSystemBarIconsOnBlack
+import com.femi.gallery.presentation.common.springyPress
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -630,6 +635,7 @@ fun FullVideoPlayer(
                         }
                         true
                     }
+                    clickOnButtons()
                 }
             },
             update = {
@@ -792,6 +798,7 @@ fun FullVideoPlayer(
                     },
                     contentDescription = stringResource(R.string.player_lock),
                     imageVector = Icons.Rounded.Lock,
+                    haptic = HapticFeedbackType.ToggleOn,
                 )
             }
         }
@@ -806,17 +813,22 @@ fun FullVideoPlayer(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(bottom = 36.dp),
         ) {
+            val unlockFeedback = LocalHapticFeedback.current
+            val unlockInteraction = remember { MutableInteractionSource() }
             Surface(
                 onClick = {
+                    unlockFeedback.performHapticFeedback(HapticFeedbackType.ToggleOff)
                     isLocked = false
                     unlockButtonVisible = false
                     controlsVisible = true
                 },
+                interactionSource = unlockInteraction,
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.7f),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
+                modifier = Modifier.springyPress(unlockInteraction),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
@@ -918,13 +930,20 @@ private fun PlayerTopButton(
     contentDescription: String,
     imageVector: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier,
+    haptic: HapticFeedbackType = HapticFeedbackType.ContextClick,
 ) {
+    val feedback = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
     Surface(
-        onClick = onClick,
+        onClick = {
+            feedback.performHapticFeedback(haptic)
+            onClick()
+        },
+        interactionSource = interaction,
         shape = CircleShape,
         color = Color.Black.copy(alpha = 0.45f),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-        modifier = modifier.size(40.dp),
+        modifier = modifier.size(44.dp).springyPress(interaction),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -934,5 +953,24 @@ private fun PlayerTopButton(
                 modifier = Modifier.size(20.dp),
             )
         }
+    }
+}
+
+/**
+ * A click on every button of the player's own controls (play, rewind, speed, subtitles, ...), which are views, not
+ * Compose. It only listens: the touch goes on to the button, so Media3 still gets its click. It follows the
+ * "Expressive haptics" setting through [HapticsGate], and the phone's own touch feedback setting still wins.
+ */
+private fun android.view.View.clickOnButtons() {
+    if (this is android.widget.ImageButton || this is android.widget.Button) {
+        setOnTouchListener { view, event ->
+            val inside = event.x in 0f..view.width.toFloat() && event.y in 0f..view.height.toFloat()
+            if (event.action == MotionEvent.ACTION_UP && inside && view.isEnabled && HapticsGate.enabled) {
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+            }
+            false
+        }
+    } else if (this is android.view.ViewGroup) {
+        for (index in 0 until childCount) getChildAt(index).clickOnButtons()
     }
 }
