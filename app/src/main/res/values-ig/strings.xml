@@ -237,6 +237,8 @@
 
     <string name="editor_close">Mechie onye nchịkọta</string>
     <string name="editor_reset">Tọgharịa</string>
+    <string name="editor_redo">Mee ọzọ</string>
+    <string name="editor_fit">Kwesị ihuenyo</string>
     <string name="editor_save">Chekwaa otu oyiri</string>
     <string name="editor_load_failed">Enweghị ike imepe foto a</string>
     <string name="editor_tool_crop">Kpụchaa</string>

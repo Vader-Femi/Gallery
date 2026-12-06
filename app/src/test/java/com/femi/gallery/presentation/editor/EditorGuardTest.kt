@@ -1,0 +1,105 @@
+package com.femi.gallery.presentation.editor
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A guard on the source text, not a behaviour test (the editor is Compose, which these tests cannot run). The editor's
+ * layout and touch handling rest on a few rules that an unrelated edit could quietly break: the photo fills the
+ * middle and is zoomed by one viewport that decides who gets each gesture, the tools open a slim strip (not a sheet),
+ * the bars are tonal and opaque, and nothing is coloured by hand. The maths behind it is tested in ViewTransformTest,
+ * GestureRouterTest and CropHitTestTest.
+ */
+class EditorGuardTest {
+
+    private fun source(relative: String): String {
+        var dir: File? = File(".").absoluteFile
+        while (dir != null) {
+            for (root in listOf("src/main/java", "app/src/main/java")) {
+                val file = File(dir, "$root/com/femi/gallery/$relative")
+                if (file.exists()) return file.readText()
+            }
+            dir = dir.parentFile
+        }
+        error("Source file not found: $relative")
+    }
+
+    private val screen get() = source("presentation/editor/EditorScreen.kt")
+    private val strips get() = source("presentation/editor/EditorStrips.kt")
+    private val viewport get() = source("presentation/editor/EditorViewport.kt")
+    private val markupOverlay get() = source("presentation/editor/MarkupOverlay.kt")
+    private val cropOverlay get() = source("presentation/editor/CropOverlay.kt")
+
+    @Test
+    fun thePhotoAndItsOverlaysLiveInOneViewport() {
+        val canvas = screen.substringAfter("private fun EditorCanvas(")
+        assertTrue("the canvas must be built on EditorViewport", canvas.contains("EditorViewport("))
+        val photoPart = canvas.substringAfter("photo = {").substringBefore("overlay = {")
+        assertTrue("the markup is drawn inside the zoomed layer, so it scales with the photo", photoPart.contains("MarkupOverlay("))
+        assertFalse("the crop box is drawn in screen space, not scaled with the photo", photoPart.contains("CropOverlay("))
+        assertTrue("the crop box is the viewport's overlay", canvas.substringAfter("overlay = {").contains("CropOverlay("))
+    }
+
+    @Test
+    fun theViewportDecidesWhoOwnsAGestureBeforeTheToolsSeeIt() {
+        assertTrue("the zoom handler watches the Initial pass", viewport.contains("PointerEventPass.Initial"))
+        assertTrue("ownership comes from GestureRouter", viewport.contains("GestureRouter.oneFinger(") && viewport.contains("GestureRouter.twoFingers("))
+        assertTrue("the viewport scales the photo layer", viewport.contains("graphicsLayer"))
+        assertTrue("the viewport clips what is zoomed out of its bounds", viewport.contains("clipToBounds()"))
+    }
+
+    @Test
+    fun theToolsStopWhenTheViewportTakesAGesture() {
+        val consumedChecks = Regex("""isConsumed""").findAll(markupOverlay).count()
+        assertTrue("the markup overlay must stop on consumed events (drawing and moving items), found $consumedChecks", consumedChecks >= 2)
+        assertTrue("the crop overlay reports the end of a drag (one step for Undo)", cropOverlay.contains("onDragEnd"))
+        assertTrue("the crop overlay uses the shared hit test", cropOverlay.contains("CropHitTest.at("))
+        assertTrue("the screen asks the same hit test", screen.contains("CropHitTest.at("))
+    }
+
+    @Test
+    fun theControlsAreASlimStripAboveOneRowOfTools() {
+        for (file in listOf(screen, strips)) {
+            assertFalse("no bottom sheet in the editor: a tool opens a slim strip", file.contains("ModalBottomSheet") || file.contains("ExpressiveBottomSheet"))
+        }
+        assertTrue("one scrolling row of tools", strips.contains("internal fun ToolRow(") && strips.contains("horizontalScroll("))
+        assertTrue("the strip opens and closes", screen.contains("AnimatedVisibility("))
+        assertFalse("the photo gets no padding of its own", screen.substringAfter("private fun EditorCanvas(").contains("padding(16.dp)"))
+    }
+
+    @Test
+    fun theBarsAreTonalAndOpaque() {
+        val bars = screen.substringBefore("/** Brings the photo back to fit")
+        val backgrounds = Regex("""\.background\([^)]*\)""").findAll(bars).map { it.value }.filterNot { it.contains("scrim") }.toList()
+        assertTrue("the top and the bottom bar must paint a background, found ${backgrounds.size}", backgrounds.size >= 2)
+        for (background in backgrounds) {
+            assertTrue("a bar must be surfaceContainer, got: $background", background.contains("surfaceContainer"))
+            assertFalse("a bar must be opaque, got: $background", background.contains("alpha"))
+        }
+    }
+
+    @Test
+    fun nothingIsColouredByHandAndHapticsGoThroughTheGate() {
+        for ((name, text) in listOf("EditorScreen.kt" to screen, "EditorStrips.kt" to strips, "EditorViewport.kt" to viewport)) {
+            assertFalse("$name: no hard-coded colour (dark mode, wallpaper colours)", Regex("""Color\(0x""").containsMatchIn(text))
+            assertFalse("$name: no Color.White, Black, Gray or DarkGray", Regex("""Color\.(White|Black|Gray|DarkGray)""").containsMatchIn(text))
+            assertFalse("$name: no direct view haptics, they would bypass the gate", text.contains("view.performHapticFeedback"))
+        }
+        assertTrue("haptics come from LocalHapticFeedback", strips.contains("LocalHapticFeedback.current") && viewport.contains("LocalHapticFeedback.current"))
+        assertTrue("the tools have the spring press", strips.contains("springyPress("))
+    }
+
+    @Test
+    fun theTopBarUsesTheExpressiveButtons() {
+        for (plain in listOf("IconButton(", "TextButton(")) {
+            val hits = Regex("""(^|[^A-Za-z])${Regex.escape(plain)}""").findAll(screen).count()
+            assertEquals("EditorScreen.kt uses a plain $plain: use ViewerIconButton", 0, hits)
+        }
+        for (label in listOf("markup_undo", "editor_redo", "editor_close", "editor_save")) {
+            assertTrue("the top bar must have $label", screen.contains("R.string.$label"))
+        }
+    }
+}

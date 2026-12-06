@@ -61,7 +61,7 @@ internal class ViewerAction(
  * A button of the viewer's bars in the app's expressive style: a tonal container (a pill, or a circle when it is as
  * wide as it is tall) that gets a little smaller under the finger, with a click as it is pressed. The click goes
  * through `LocalHapticFeedback`, so it follows the "Expressive haptics" setting. [contentDescription] is what a screen
- * reader says: the icon is the only thing on the button.
+ * reader says: the icon is the only thing on the button. A button that is not [enabled] is dimmed and takes no touch.
  */
 @Composable
 internal fun ViewerIconButton(
@@ -76,6 +76,7 @@ internal fun ViewerIconButton(
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconSize: Dp = 24.dp,
     haptic: HapticFeedbackType = HapticFeedbackType.ContextClick,
+    enabled: Boolean = true,
 ) {
     val feedback = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
@@ -84,10 +85,11 @@ internal fun ViewerIconButton(
             feedback.performHapticFeedback(haptic)
             onClick()
         },
+        enabled = enabled,
         interactionSource = interaction,
         shape = shape,
         color = containerColor,
-        contentColor = contentColor,
+        contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
         modifier = modifier
             .size(width = width, height = height)
             .springyPress(interaction),

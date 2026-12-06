@@ -10,6 +10,7 @@ import com.femi.gallery.domain.edit.CropCorner
 import com.femi.gallery.domain.edit.CropMath
 import com.femi.gallery.domain.edit.CropRect
 import com.femi.gallery.domain.edit.EditFilter
+import com.femi.gallery.domain.edit.EditHistory
 import com.femi.gallery.domain.edit.EditState
 import com.femi.gallery.domain.edit.MarkupItem
 import com.femi.gallery.domain.edit.MarkupMath
@@ -68,8 +69,12 @@ data class EditorUiState(
     val cropped: Bitmap? = null,
     /** [cropped] with sharpen and vignette applied; null when neither is used. */
     val effects: Bitmap? = null,
+    /** The photo as it was opened, shown while the person presses and holds on it. */
+    val original: Bitmap? = null,
+    val showOriginal: Boolean = false,
     val edit: EditState = EditState(),
-    val tool: EditorTool = EditorTool.Adjust,
+    /** The open tool, or null when none is open (then the photo has all the room). */
+    val tool: EditorTool? = null,
     val aspect: CropAspect = CropAspect.Free,
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
@@ -80,7 +85,8 @@ data class EditorUiState(
     val highlighter: Boolean = false,
     /** The text or sticker that moves, turns and scales with the fingers; null when none is chosen. */
     val selectedMarkupId: Long? = null,
-    val canUndoMarkup: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     /** Cropping, turning or straightening would remove the markup: the person is asked first. */
     val confirmClearMarkup: Boolean = false,
 )
@@ -116,8 +122,11 @@ class EditorViewModel @Inject constructor(
     private var geometryJob: Job? = null
     private var effectsJob: Job? = null
 
-    /** What the markup looked like before each change, newest last, for Undo. */
-    private val markupHistory = ArrayDeque<List<MarkupItem>>()
+    /** Undo and Redo for everything in [EditState]: colours, crop, turns, filter and markup. */
+    private val history = EditHistory()
+
+    /** The state from before a change that is still going on (a drag), so that the whole drag is one step. */
+    private var groupBase: EditState? = null
 
     /** What to do once the person has agreed that the markup is removed. */
     private var afterClearingMarkup: (() -> Unit)? = null
@@ -129,12 +138,13 @@ class EditorViewModel @Inject constructor(
                 _state.update { it.copy(loading = false, loadFailed = true) }
             } else {
                 source = bitmap
-                _state.update { it.copy(oriented = bitmap, cropped = bitmap, loading = false) }
+                _state.update { it.copy(original = bitmap, oriented = bitmap, cropped = bitmap, loading = false) }
             }
         }
     }
 
-    fun selectTool(tool: EditorTool) {
+    /** Opens [tool]'s strip, or closes the open strip when [tool] is null. */
+    fun selectTool(tool: EditorTool?) {
         if (tool == EditorTool.Crop && _state.value.tool != EditorTool.Crop) {
             guardMarkup { selectToolNow(tool) }
         } else {
@@ -142,24 +152,90 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    private fun selectToolNow(tool: EditorTool) {
+    private fun selectToolNow(tool: EditorTool?) {
         val leavingCrop = _state.value.tool == EditorTool.Crop && tool != EditorTool.Crop
         _state.update { it.copy(tool = tool, selectedMarkupId = null) }
         if (leavingCrop) refreshGeometry()
     }
 
+    // ---- undo and redo --------------------------------------------------------------------
+
+    /** A change that goes on over many calls (a slider, a drag) starts here; [commitChange] ends it as one step. */
+    private fun beginChange() {
+        if (groupBase == null) groupBase = _state.value.edit
+    }
+
+    /** Ends the change that [beginChange] started: one step for Undo, unless nothing came of it. */
+    fun commitChange() {
+        val base = groupBase ?: return
+        groupBase = null
+        if (base != _state.value.edit) history.record(base)
+        syncHistoryFlags()
+    }
+
+    /** A change that is over in one call. */
+    private inline fun discreteChange(change: () -> Unit) {
+        beginChange()
+        change()
+        commitChange()
+    }
+
+    private fun syncHistoryFlags() = _state.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+
+    fun undo() {
+        commitChange()
+        val current = _state.value.edit
+        val previous = history.undo(current) ?: return
+        showHistoryState(current, previous)
+    }
+
+    fun redo() {
+        commitChange()
+        val current = _state.value.edit
+        val next = history.redo(current) ?: return
+        showHistoryState(current, next)
+    }
+
+    private fun showHistoryState(old: EditState, new: EditState) {
+        _state.update { state ->
+            state.copy(
+                edit = new,
+                selectedMarkupId = state.selectedMarkupId?.takeIf { id -> new.markup.any { it.id == id } },
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
+            )
+        }
+        val geometryChanged = old.rotationTurns != new.rotationTurns ||
+            old.straightenAngle != new.straightenAngle ||
+            old.flipHorizontal != new.flipHorizontal ||
+            old.flipVertical != new.flipVertical ||
+            old.crop != new.crop
+        if (geometryChanged) {
+            refreshGeometry()
+        } else if (old.sharpen != new.sharpen || old.vignette != new.vignette) {
+            refreshEffects()
+        }
+    }
+
+    /** Press and hold on the photo shows it as it was opened; letting go brings the edits back. */
+    fun setShowOriginal(show: Boolean) = _state.update { it.copy(showOriginal = show && !it.saving) }
+
     // ---- geometry -------------------------------------------------------------------------
 
-    fun rotate(clockwise: Boolean) = changeGeometry {
+    fun rotate(clockwise: Boolean) = changeGeometry(continuous = false) {
         it.copy(rotationTurns = (it.rotationTurns + if (clockwise) 1 else 3) % 4)
     }
 
-    fun flipHorizontal() = changeGeometry { it.copy(flipHorizontal = !it.flipHorizontal) }
+    fun flipHorizontal() = changeGeometry(continuous = false) { it.copy(flipHorizontal = !it.flipHorizontal) }
 
     /** Turning the picture trims its corners, so the crop box starts over (as it does for rotate and flip). */
-    fun setStraighten(angle: Float) = changeGeometry { it.copy(straightenAngle = angle) }
+    fun setStraighten(angle: Float) = changeGeometry(continuous = true) { it.copy(straightenAngle = angle) }
 
-    private fun changeGeometry(change: (EditState) -> EditState) = guardMarkup { changeGeometryNow(change) }
+    private fun changeGeometry(continuous: Boolean, change: (EditState) -> EditState) = guardMarkup {
+        beginChange()
+        changeGeometryNow(change)
+        if (!continuous) commitChange()
+    }
 
     private fun changeGeometryNow(change: (EditState) -> EditState) {
         _state.update { it.copy(edit = change(it.edit).copy(crop = CropRect.Full), aspect = CropAspect.Free) }
@@ -183,14 +259,17 @@ class EditorViewModel @Inject constructor(
     fun selectAspect(aspect: CropAspect) {
         val oriented = _state.value.oriented ?: return
         val ratio = aspect.ratio(oriented.width, oriented.height)
-        _state.update {
-            val crop = if (ratio == null) it.edit.crop else CropMath.fitAspect(oriented.width, oriented.height, ratio)
-            it.copy(aspect = aspect, edit = it.edit.copy(crop = crop))
+        discreteChange {
+            _state.update {
+                val crop = if (ratio == null) it.edit.crop else CropMath.fitAspect(oriented.width, oriented.height, ratio)
+                it.copy(aspect = aspect, edit = it.edit.copy(crop = crop))
+            }
         }
     }
 
     fun dragCropCorner(corner: CropCorner, dx: Float, dy: Float) {
         val oriented = _state.value.oriented ?: return
+        beginChange()
         _state.update {
             val ratio = it.aspect.ratio(oriented.width, oriented.height)
             val crop = CropMath.dragCorner(it.edit.crop, corner, dx, dy, oriented.width, oriented.height, ratio)
@@ -199,30 +278,31 @@ class EditorViewModel @Inject constructor(
     }
 
     fun moveCrop(dx: Float, dy: Float) {
+        beginChange()
         _state.update { it.copy(edit = it.edit.copy(crop = CropMath.move(it.edit.crop, dx, dy))) }
     }
 
     // ---- adjustments and filters ----------------------------------------------------------
 
-    fun setBrightness(value: Float) = updateEdit { it.copy(brightness = value) }
+    fun setBrightness(value: Float) = changeContinuously { it.copy(brightness = value) }
 
-    fun setContrast(value: Float) = updateEdit { it.copy(contrast = value) }
+    fun setContrast(value: Float) = changeContinuously { it.copy(contrast = value) }
 
-    fun setSaturation(value: Float) = updateEdit { it.copy(saturation = value) }
+    fun setSaturation(value: Float) = changeContinuously { it.copy(saturation = value) }
 
-    fun setWarmth(value: Float) = updateEdit { it.copy(warmth = value) }
+    fun setWarmth(value: Float) = changeContinuously { it.copy(warmth = value) }
 
     fun setSharpen(value: Float) {
-        updateEdit { it.copy(sharpen = value) }
+        changeContinuously { it.copy(sharpen = value) }
         refreshEffects()
     }
 
     fun setVignette(value: Float) {
-        updateEdit { it.copy(vignette = value) }
+        changeContinuously { it.copy(vignette = value) }
         refreshEffects()
     }
 
-    fun setFilter(filter: EditFilter) = updateEdit { it.copy(filter = filter) }
+    fun setFilter(filter: EditFilter) = discreteChange { updateEdit { it.copy(filter = filter) } }
 
     /** Renders sharpen and vignette onto the cropped preview; a newer slider position replaces an older one. */
     private fun refreshEffects() {
@@ -243,9 +323,16 @@ class EditorViewModel @Inject constructor(
         _state.update { it.copy(edit = change(it.edit)) }
     }
 
+    /** A slider moves: every call changes the edit, and [commitChange] (when the finger lifts) makes it one step. */
+    private fun changeContinuously(change: (EditState) -> EditState) {
+        beginChange()
+        updateEdit(change)
+    }
+
     fun reset() {
-        markupHistory.clear()
-        _state.update { it.copy(edit = EditState(), aspect = CropAspect.Free, selectedMarkupId = null, canUndoMarkup = false) }
+        discreteChange {
+            _state.update { it.copy(edit = EditState(), aspect = CropAspect.Free, selectedMarkupId = null) }
+        }
         refreshGeometry()
     }
 
@@ -267,9 +354,10 @@ class EditorViewModel @Inject constructor(
     fun confirmClearingMarkup() {
         val action = afterClearingMarkup
         afterClearingMarkup = null
-        markupHistory.clear()
-        _state.update { it.copy(edit = it.edit.copy(markup = emptyList()), confirmClearMarkup = false, selectedMarkupId = null, canUndoMarkup = false) }
-        action?.invoke()
+        // Clearing the markup and the change it made room for are one step: Undo brings both back.
+        beginChange()
+        _state.update { it.copy(edit = it.edit.copy(markup = emptyList()), confirmClearMarkup = false, selectedMarkupId = null) }
+        if (action != null) action() else commitChange()
     }
 
     fun cancelClearingMarkup() {
@@ -283,8 +371,7 @@ class EditorViewModel @Inject constructor(
         val selected = _state.value.selectedMarkupId
         val target = _state.value.edit.markup.firstOrNull { it.id == selected }
         if (target is MarkupText) {
-            pushMarkupHistory()
-            replaceMarkup(target.copy(colorArgb = color))
+            discreteChange { replaceMarkup(target.copy(colorArgb = color)) }
         }
         _state.update { it.copy(penColor = color) }
     }
@@ -298,7 +385,6 @@ class EditorViewModel @Inject constructor(
         if (points.isEmpty()) return
         val current = _state.value
         val simplified = MarkupMath.simplify(points, STROKE_MIN_DISTANCE, photoWidth, photoHeight)
-        pushMarkupHistory()
         val stroke = MarkupStroke(
             id = MarkupMath.nextId(current.edit.markup),
             points = simplified,
@@ -306,14 +392,13 @@ class EditorViewModel @Inject constructor(
             widthFraction = current.penWidth,
             highlighter = current.highlighter,
         )
-        setMarkup(current.edit.markup + stroke)
+        discreteChange { setMarkup(current.edit.markup + stroke) }
     }
 
     fun addText(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
         val current = _state.value
-        pushMarkupHistory()
         val item = MarkupText(
             id = MarkupMath.nextId(current.edit.markup),
             text = trimmed,
@@ -321,35 +406,35 @@ class EditorViewModel @Inject constructor(
             sizeFraction = MarkupMath.DEFAULT_TEXT_SIZE,
             colorArgb = current.penColor,
         )
-        setMarkup(current.edit.markup + item)
+        discreteChange { setMarkup(current.edit.markup + item) }
         _state.update { it.copy(selectedMarkupId = item.id) }
     }
 
     /** Changes the words of the text [id]; an empty text removes it. */
     fun editText(id: Long, text: String) {
         val item = _state.value.edit.markup.firstOrNull { it.id == id } as? MarkupText ?: return
-        pushMarkupHistory()
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) deleteMarkup(id, remember = false) else replaceMarkup(item.copy(text = trimmed))
+        discreteChange {
+            if (trimmed.isEmpty()) deleteMarkup(id) else replaceMarkup(item.copy(text = trimmed))
+        }
     }
 
     fun addSticker(emoji: String) {
         val current = _state.value
-        pushMarkupHistory()
         val item = MarkupSticker(
             id = MarkupMath.nextId(current.edit.markup),
             emoji = emoji,
             center = MarkupPoint(0.5f, 0.5f),
             sizeFraction = MarkupMath.DEFAULT_STICKER_SIZE,
         )
-        setMarkup(current.edit.markup + item)
+        discreteChange { setMarkup(current.edit.markup + item) }
         _state.update { it.copy(selectedMarkupId = item.id) }
     }
 
     fun selectMarkup(id: Long?) = _state.update { it.copy(selectedMarkupId = id) }
 
-    /** A finger goes down on the selected item: what follows is one change for Undo. */
-    fun beginMarkupGesture() = pushMarkupHistory()
+    /** A finger starts moving the selected item: what follows, until [commitChange], is one step for Undo. */
+    fun beginMarkupGesture() = beginChange()
 
     /** Moves, scales and turns the item [id] (fractions of the photo, a factor, degrees). */
     fun transformItem(id: Long, dx: Float, dy: Float, zoom: Float, rotationDegrees: Float) {
@@ -362,32 +447,19 @@ class EditorViewModel @Inject constructor(
         val current = _state.value
         val size = fraction.coerceIn(MarkupMath.MIN_SIZE, MarkupMath.MAX_SIZE)
         when (val item = current.edit.markup.firstOrNull { it.id == current.selectedMarkupId }) {
-            is MarkupText -> replaceMarkup(item.copy(sizeFraction = size))
-            is MarkupSticker -> replaceMarkup(item.copy(sizeFraction = size))
+            is MarkupText -> { beginChange(); replaceMarkup(item.copy(sizeFraction = size)) }
+            is MarkupSticker -> { beginChange(); replaceMarkup(item.copy(sizeFraction = size)) }
             else -> Unit
         }
     }
 
     fun deleteSelected() {
-        _state.value.selectedMarkupId?.let { deleteMarkup(it, remember = true) }
+        _state.value.selectedMarkupId?.let { id -> discreteChange { deleteMarkup(id) } }
     }
 
-    private fun deleteMarkup(id: Long, remember: Boolean) {
-        if (remember) pushMarkupHistory()
+    private fun deleteMarkup(id: Long) {
         setMarkup(_state.value.edit.markup.filterNot { it.id == id })
         _state.update { if (it.selectedMarkupId == id) it.copy(selectedMarkupId = null) else it }
-    }
-
-    fun undoMarkup() {
-        val previous = markupHistory.removeLastOrNull() ?: return
-        _state.update { it.copy(edit = it.edit.copy(markup = previous), canUndoMarkup = markupHistory.isNotEmpty()) }
-        _state.update { current -> if (previous.none { it.id == current.selectedMarkupId }) current.copy(selectedMarkupId = null) else current }
-    }
-
-    private fun pushMarkupHistory() {
-        markupHistory.addLast(_state.value.edit.markup)
-        while (markupHistory.size > MARKUP_HISTORY) markupHistory.removeFirst()
-        _state.update { it.copy(canUndoMarkup = true) }
     }
 
     private fun setMarkup(items: List<MarkupItem>) = _state.update { it.copy(edit = it.edit.copy(markup = items)) }
@@ -452,6 +524,5 @@ class EditorViewModel @Inject constructor(
 
         /** Points of a drawn line closer together than this (a fraction of the shorter side) are dropped. */
         private const val STROKE_MIN_DISTANCE = 0.004f
-        private const val MARKUP_HISTORY = 50
     }
 }

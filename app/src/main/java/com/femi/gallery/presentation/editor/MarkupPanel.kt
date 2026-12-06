@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -54,24 +53,24 @@ import com.femi.gallery.presentation.common.ExpressiveDialogButton
 /** The text being typed: [id] is the text that is being changed, or null for a new one. */
 private class TextEntry(val id: Long?, val initial: String)
 
-/** What the markup tool offers: drawing with a pen or highlighter, text, and emoji stickers. */
+/**
+ * What the markup tool offers, as a slim strip above the tool row: a row of modes (pen, text, stickers) with Delete,
+ * a row of colours (and the highlighter) or stickers, and a slider. Undo and Redo are in the top bar and cover the
+ * markup like every other change.
+ */
 @Composable
 fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
     var entry by remember { mutableStateOf<TextEntry?>(null) }
     val selected = state.edit.markup.firstOrNull { it.id == state.selectedMarkupId }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModeChip(R.string.markup_draw, state.markupMode == MarkupMode.Draw) { viewModel.setMarkupMode(MarkupMode.Draw) }
                 ModeChip(R.string.markup_text, state.markupMode == MarkupMode.Text) { viewModel.setMarkupMode(MarkupMode.Text) }
                 ModeChip(R.string.markup_stickers, state.markupMode == MarkupMode.Sticker) { viewModel.setMarkupMode(MarkupMode.Sticker) }
-            }
-            IconButton(onClick = viewModel::undoMarkup, enabled = state.canUndoMarkup) {
-                Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = stringResource(R.string.markup_undo))
             }
             IconButton(onClick = viewModel::deleteSelected, enabled = selected != null) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.markup_delete))
@@ -84,19 +83,20 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                 MarkupPalette.colors.forEach { color ->
                     Swatch(color = color, chosen = color == state.penColor) { viewModel.setPenColor(color) }
                 }
+                if (state.markupMode == MarkupMode.Draw) {
+                    FilterChip(
+                        selected = state.highlighter,
+                        onClick = { viewModel.setHighlighter(!state.highlighter) },
+                        label = { Text(stringResource(R.string.markup_highlighter)) },
+                        modifier = Modifier.padding(start = 8.dp).align(Alignment.CenterVertically),
+                    )
+                }
             }
         }
 
         when (state.markupMode) {
             MarkupMode.Draw -> {
                 MarkupSlider(stringResource(R.string.markup_thickness), state.penWidth, 0.004f..0.04f, viewModel::setPenWidth)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(
-                        selected = state.highlighter,
-                        onClick = { viewModel.setHighlighter(!state.highlighter) },
-                        label = { Text(stringResource(R.string.markup_highlighter)) },
-                    )
-                }
             }
 
             MarkupMode.Text -> {
@@ -109,7 +109,13 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                     }
                 }
                 if (selected is MarkupText) {
-                    MarkupSlider(stringResource(R.string.markup_size), selected.sizeFraction, 0.03f..0.3f, viewModel::setSelectedSize)
+                    MarkupSlider(
+                        label = stringResource(R.string.markup_size),
+                        value = selected.sizeFraction,
+                        range = 0.03f..0.3f,
+                        onChange = viewModel::setSelectedSize,
+                        onChangeFinished = viewModel::commitChange,
+                    )
                 }
             }
 
@@ -118,7 +124,7 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                     MarkupPalette.stickers.forEach { emoji ->
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clickable(role = Role.Button) { viewModel.addSticker(emoji) }
                                 .semantics { contentDescription = emoji },
                             contentAlignment = Alignment.Center,
@@ -126,7 +132,13 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                     }
                 }
                 if (selected is MarkupSticker) {
-                    MarkupSlider(stringResource(R.string.markup_size), selected.sizeFraction, 0.05f..0.6f, viewModel::setSelectedSize)
+                    MarkupSlider(
+                        label = stringResource(R.string.markup_size),
+                        value = selected.sizeFraction,
+                        range = 0.05f..0.6f,
+                        onChange = viewModel::setSelectedSize,
+                        onChangeFinished = viewModel::commitChange,
+                    )
                 }
             }
         }
@@ -164,13 +176,13 @@ private fun ModeChip(label: Int, selected: Boolean, onClick: () -> Unit) {
     FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) })
 }
 
-/** A colour to pick: a 48 dp touch area around a 32 dp disc, with a ring when it is the one in use. */
+/** A colour to pick: a 44 dp touch area around a 28 dp disc, with a ring when it is the one in use. */
 @Composable
 private fun Swatch(color: Int, chosen: Boolean, onClick: () -> Unit) {
     val description = stringResource(R.string.markup_color)
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(44.dp)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
                 contentDescription = description
@@ -180,18 +192,36 @@ private fun Swatch(color: Int, chosen: Boolean, onClick: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(28.dp)
                 .background(Color(color), CircleShape)
-                .border(BorderStroke(if (chosen) 3.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else Color.Gray), CircleShape),
+                .border(
+                    BorderStroke(
+                        if (chosen) 3.dp else 1.dp,
+                        if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    ),
+                    CircleShape,
+                ),
         )
     }
 }
 
 @Composable
-private fun MarkupSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun MarkupSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    onChangeFinished: (() -> Unit)? = null,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(96.dp))
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, modifier = Modifier.weight(1f))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(88.dp))
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            onValueChangeFinished = onChangeFinished,
+            valueRange = range,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

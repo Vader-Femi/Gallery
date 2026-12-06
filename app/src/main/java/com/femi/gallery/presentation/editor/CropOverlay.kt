@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -20,69 +21,80 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.ui.theme.GalleryTheme
 import com.femi.gallery.domain.edit.CropCorner
+import com.femi.gallery.domain.edit.CropHitTest
+import com.femi.gallery.domain.edit.CropTouch
+import com.femi.gallery.domain.edit.ZoomMath
 import com.femi.gallery.domain.edit.CropRect
 import kotlin.math.min
 
-private sealed interface DragTarget {
-    data class Corner(val corner: CropCorner) : DragTarget
-    data object Move : DragTarget
-}
+/** How close to a corner a finger must be to take it. The zoom layer uses the same distance to know who owns a finger. */
+internal val CropGrabRadius = 32.dp
 
 /**
- * The crop box drawn over the photo: dimmed outside, a grid inside, handles on the corners.
- * Drag a corner to resize or the inside to move. It must fill exactly the same area as the
- * (fit-scaled) photo it sits on, which is how drags are converted back to fractions of the image.
+ * The crop box drawn over the photo: dimmed outside, a grid inside, handles on the corners. Drag a corner to resize
+ * or the inside to move. It is drawn in screen space on top of the zoomed photo, so the handles and lines keep their
+ * size when zoomed; where the photo is comes from [viewport], and a drag is converted back to fractions of the photo
+ * by the size of the photo on screen. [onDragEnd] ends the drag, which is one step for Undo.
  */
 @Composable
 fun CropOverlay(
-    imageWidth: Int,
-    imageHeight: Int,
+    viewport: EditorViewportState,
     crop: CropRect,
     onDragCorner: (CropCorner, dx: Float, dy: Float) -> Unit,
     onMove: (dx: Float, dy: Float) -> Unit,
+    onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentCrop by rememberUpdatedState(crop)
     val currentOnDragCorner by rememberUpdatedState(onDragCorner)
     val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val density = LocalDensity.current
-    val grabRadius = with(density) { 32.dp.toPx() }
+    val grabRadius = with(density) { CropGrabRadius.toPx() }
 
     Canvas(
-        modifier = modifier.pointerInput(imageWidth, imageHeight) {
-            var target: DragTarget? = null
+        modifier = modifier.pointerInput(Unit) {
+            var target: CropTouch? = null
             detectDragGestures(
                 onDragStart = { offset ->
-                    val image = fitRect(size.width.toFloat(), size.height.toFloat(), imageWidth, imageHeight)
-                    target = hitTest(offset, cropToPixels(image, currentCrop), grabRadius)
+                    val box = ZoomMath.cropBox(viewport.screenFrame(), currentCrop)
+                    target = CropHitTest.at(offset.x, offset.y, box, grabRadius)
                 },
-                onDragEnd = { target = null },
-                onDragCancel = { target = null },
+                onDragEnd = {
+                    target = null
+                    currentOnDragEnd()
+                },
+                onDragCancel = {
+                    target = null
+                    currentOnDragEnd()
+                },
             ) { change, drag ->
                 change.consume()
-                val image = fitRect(size.width.toFloat(), size.height.toFloat(), imageWidth, imageHeight)
-                val dx = drag.x / image.width
-                val dy = drag.y / image.height
-                when (val current = target) {
-                    is DragTarget.Corner -> currentOnDragCorner(current.corner, dx, dy)
-                    DragTarget.Move -> currentOnMove(dx, dy)
-                    null -> Unit
+                val frame = viewport.screenFrame()
+                if (frame.width > 0f && frame.height > 0f) {
+                    val dx = drag.x / frame.width
+                    val dy = drag.y / frame.height
+                    when (val current = target) {
+                        is CropTouch.Corner -> currentOnDragCorner(current.corner, dx, dy)
+                        CropTouch.Move -> currentOnMove(dx, dy)
+                        null -> Unit
+                    }
                 }
             }
         },
     ) {
-        val image = fitRect(size.width, size.height, imageWidth, imageHeight)
-        val box = cropToPixels(image, currentCrop)
+        val image = viewport.screenFrame()
+        val box = ZoomMath.cropBox(image, currentCrop)
         val dim = Color.Black.copy(alpha = 0.6f)
 
-        // Dim everything outside the crop box.
+        // Dim everything outside the crop box (what is off screen is clipped by the viewport).
         drawRect(dim, Offset(image.left, image.top), Size(image.width, box.top - image.top))
         drawRect(dim, Offset(image.left, box.bottom), Size(image.width, image.bottom - box.bottom))
         drawRect(dim, Offset(image.left, box.top), Size(box.left - image.left, box.height))
         drawRect(dim, Offset(box.right, box.top), Size(image.right - box.right, box.height))
 
         // Border and rule-of-thirds grid.
-        drawRect(Color.White, box.topLeft, box.size, style = Stroke(width = 2.dp.toPx()))
+        drawRect(Color.White, Offset(box.left, box.top), Size(box.width, box.height), style = Stroke(width = 2.dp.toPx()))
         val grid = Color.White.copy(alpha = 0.5f)
         for (i in 1..2) {
             val x = box.left + box.width * i / 3f
@@ -93,7 +105,11 @@ fun CropOverlay(
 
         // Corner handles.
         CropCorner.entries.forEach { corner ->
-            drawCircle(Color.White, radius = 8.dp.toPx(), center = cornerPoint(box, corner))
+            drawCircle(
+                Color.White,
+                radius = 8.dp.toPx(),
+                center = Offset(CropHitTest.cornerX(box, corner), CropHitTest.cornerY(box, corner)),
+            )
         }
     }
 }
@@ -108,26 +124,6 @@ internal fun fitRect(containerWidth: Float, containerHeight: Float, imageWidth: 
     return Rect(left, top, left + width, top + height)
 }
 
-private fun cropToPixels(image: Rect, crop: CropRect): Rect = Rect(
-    left = image.left + crop.left * image.width,
-    top = image.top + crop.top * image.height,
-    right = image.left + crop.right * image.width,
-    bottom = image.top + crop.bottom * image.height,
-)
-
-private fun cornerPoint(box: Rect, corner: CropCorner): Offset = Offset(
-    if (corner.isLeft) box.left else box.right,
-    if (corner.isTop) box.top else box.bottom,
-)
-
-private fun hitTest(touch: Offset, box: Rect, grabRadius: Float): DragTarget? {
-    val nearest = CropCorner.entries.minByOrNull { (cornerPoint(box, it) - touch).getDistance() }
-    if (nearest != null && (cornerPoint(box, nearest) - touch).getDistance() <= grabRadius) {
-        return DragTarget.Corner(nearest)
-    }
-    return if (box.contains(touch)) DragTarget.Move else null
-}
-
 @Preview(name = "Crop Overlay", showBackground = true, widthDp = 300, heightDp = 300)
 @Composable
 private fun CropOverlayPreview() {
@@ -137,12 +133,17 @@ private fun CropOverlayPreview() {
                 .size(300.dp)
                 .background(Color.DarkGray)
         ) {
+            val viewport = rememberEditorViewport()
+            LaunchedEffect(Unit) {
+                viewport.setContainer(300f, 300f)
+                viewport.setPhoto(1000, 1000)
+            }
             CropOverlay(
-                imageWidth = 1000,
-                imageHeight = 1000,
+                viewport = viewport,
                 crop = CropRect(left = 0.15f, top = 0.15f, right = 0.85f, bottom = 0.85f),
                 onDragCorner = { _, _, _ -> },
                 onMove = { _, _ -> },
+                onDragEnd = {},
                 modifier = Modifier.size(300.dp),
             )
         }
