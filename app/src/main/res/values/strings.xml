@@ -241,6 +241,10 @@
 
     <string name="editor_close">Close editor</string>
     <string name="editor_reset">Reset</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_fit">Fit to screen</string>
+    <string name="editor_revert_title">Revert to the original?</string>
+    <string name="editor_revert_body">The photo goes back to how it was before it was first edited here. Edits you have not saved are lost.</string>
     <string name="editor_save">Save</string>
     <string name="editor_save_copy">Save as copy</string>
     <string name="editor_replace_title">Replace the original?</string>
@@ -337,6 +341,18 @@
     <string name="details_camera">Camera</string>
     <string name="details_settings">Settings</string>
     <string name="details_location">Location</string>
+    <string name="details_items">Items</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Folders</string>
+    <string name="details_more_folders">+%d more</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
 
     <string name="permission_title">Allow access to your photos and videos</string>
     <string name="permission_body">Gallery needs permission to read the photos and videos on your device so it can show them. Nothing leaves your phone.</string>
@@ -395,10 +411,34 @@
     <string name="settings_autoplay_videos_summary">Automatically play videos when opened</string>
     <string name="settings_mute_videos">Mute videos by default</string>
     <string name="settings_mute_videos_summary">Start video playback with sound muted</string>
-    <string name="settings_background_scan">Keep indexing in the background</string>
-    <string name="settings_background_scan_summary">Keep indexing photos for search when necessary</string>
-    <string name="settings_scan_charging">Only while charging</string>
-    <string name="settings_scan_charging_summary">Waits for the charger before indexing in the background.</string>
+    <string name="settings_indexing_pause">Pause indexing</string>
+    <string name="settings_indexing_pause_summary">Temporarily stop scanning new photos without losing what is already indexed</string>
+    <string name="settings_indexing_schedule">When to index</string>
+    <string name="settings_indexing_anytime">Anytime</string>
+    <string name="settings_indexing_anytime_summary">Scans new photos as you use the app and in the background</string>
+    <string name="settings_indexing_charging">While charging</string>
+    <string name="settings_indexing_charging_summary">Waits for the charger before scanning new photos</string>
+    <string name="settings_indexing_night">At night</string>
+    <string name="settings_indexing_night_summary">Only scans overnight (10 PM – 6 AM)</string>
+    <string name="settings_indexing_night_charging">At night while charging</string>
+    <string name="settings_indexing_night_charging_summary">Only scans overnight (10 PM – 6 AM) while plugged in</string>
+    <string name="settings_indexing_resume">Turn back on</string>
+    <string name="settings_indexing_resume_manual">Until I turn it on</string>
+    <string name="settings_indexing_resume_manual_summary">Stays paused until you turn indexing back on</string>
+    <string name="settings_indexing_resume_ten_pm">At 10:00 PM</string>
+    <string name="settings_indexing_resume_ten_pm_summary">Turns back on automatically at the next 10:00 PM</string>
+    <string name="settings_indexing_resume_24h">In 24 hours</string>
+    <string name="settings_indexing_resume_24h_summary">Turns back on automatically 24 hours after pausing</string>
+    <string name="settings_indexing_status_paused_manual">Paused until you turn it back on</string>
+    <string name="settings_indexing_status_paused_until">Paused · Turns back on %1$s</string>
+    <string name="settings_indexing_status_running">Indexing now</string>
+    <string name="settings_indexing_status_running_progress">Indexing now · %1$d of %2$d</string>
+    <string name="settings_indexing_status_active">Active · Scans automatically</string>
+    <string name="settings_indexing_status_waiting_charger">Waiting for charger</string>
+    <string name="settings_indexing_status_waiting_night">Waiting for 10:00 PM</string>
+    <string name="settings_indexing_status_waiting_night_charger">Waiting for 10:00 PM and charger</string>
+    <string name="settings_indexing_time_today">today at %1$s</string>
+    <string name="settings_indexing_time_tomorrow">tomorrow at %1$s</string>
     <string name="clip_title">Describe a photo</string>
     <string name="clip_summary">Find photos by what they show, such as “a dog on a beach”.</string>
     <string name="clip_choose_image">Choose image model</string>
@@ -529,5 +569,34 @@
     <string name="settings_private_sharing">Private sharing</string>
     <string name="settings_private_sharing_summary">Remove location, time and camera details from photos before sharing (videos are shared as they are)</string>
     <string name="private_share_failed">Couldn\'t remove the details from a photo, so nothing was shared.</string>
+    <string name="settings_group_support">Support</string>
+    <string name="settings_support_title">Support Gallery</string>
+    <string name="settings_support_summary">Gallery is free. If you like it, you can show some love. This opens a page in your browser (the app itself stays offline).</string>
+    <string name="settings_expressive_haptics">Expressive haptics</string>
+    <string name="settings_expressive_haptics_summary">Little taps and ticks as you select, swipe and switch things. Turn off to save a little battery.</string>
+
+    <string name="share_large_title">Share %1$d items?</string>
+    <string name="share_large_message">Sharing more than %1$d items at once can freeze the system share menu. You can bundle them into a ZIP file or share them %1$d at a time.</string>
+    <string name="share_large_zip">Share as ZIP</string>
+    <string name="share_large_batches">100 at a time</string>
+    <string name="share_zip_progress_title">Creating ZIP</string>
+    <string name="share_preparing_title">Preparing to share</string>
+    <string name="share_batch_progress_title">Preparing batch %1$d of %2$d</string>
+    <string name="share_batch_next_title">Batch %1$d of %2$d shared</string>
+    <string name="share_batch_next_message">Share the next %1$d items?</string>
+    <string name="share_batch_next_confirm">Share next</string>
+    <string name="share_zip_failed">Couldn\'t create the ZIP file.</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <string name="batch_progress_trash">Moving to recycle bin</string>
+    <string name="batch_progress_restore">Restoring items</string>
+    <string name="batch_progress_delete_forever">Deleting permanently</string>
+    <string name="batch_progress_favorite">Updating favorites</string>
+    <string name="batch_progress_lock">Moving to Locked folder</string>
+    <string name="batch_progress_unlock">Restoring from Locked folder</string>
+    <string name="batch_progress_delete_locked">Deleting from Locked folder</string>
+    <string name="batch_progress_move">Moving items</string>
+    <string name="batch_progress_copy">Copying items</string>
+    <string name="batch_progress_rename">Renaming album</string>
+    <string name="batch_progress_preparing">Preparing…</string>
 </resources>
 

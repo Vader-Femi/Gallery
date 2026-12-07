@@ -64,6 +64,7 @@ import com.femi.gallery.presentation.common.ViewedMedia
 import com.femi.gallery.presentation.pictures.TimelineGrid
 import com.femi.gallery.presentation.selection.SelectionBars
 import com.femi.gallery.presentation.selection.SelectionHost
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
@@ -88,6 +89,8 @@ import androidx.compose.material3.ElevatedAssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import java.time.LocalDate
+import androidx.compose.material.icons.outlined.Search
+import com.femi.gallery.presentation.common.EmptyState
 
 /** Suggestion chips: the label shown, and the (English) query it fills in. */
 private val Suggestions = listOf(
@@ -189,12 +192,11 @@ fun SearchScreen(
                     }
 
                     items.itemCount == 0 && items.loadState.refresh !is LoadState.Loading -> {
-                        Text(
+                        EmptyState(
                             text = stringResource(R.string.search_no_results),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(32.dp),
+                            icon = Icons.Outlined.Search,
+                            fillSpace = false,
+                            modifier = Modifier.align(Alignment.Center),
                         )
                     }
 
@@ -225,9 +227,10 @@ fun SearchScreen(
                             onZoomOut = viewModel.timeline::zoomOut,
                             selectionActive = selectionState.active,
                             selectedIds = selectionState.ids,
+                            isSectionSelected = { section -> selectionState.isSectionSelected(section, zoom.granularity, items) },
                             onMediaView = { mediaIndex, item -> onMediaClick(mediaIndex, item.id, trimmedQuery) },
                             onHeaderClick = { section ->
-                                toggleSectionSelection(section, items, selectionState.ids, viewModel.selection)
+                                toggleSectionSelection(section, zoom.granularity, items, viewModel.selection)
                             },
                             onDragSelectRange = { start, end ->
                                 selectMediaRange(start, end, items, viewModel.selection)

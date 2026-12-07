@@ -10,6 +10,14 @@ enum class CropCorner(val isLeft: Boolean, val isTop: Boolean) {
     BottomRight(false, false),
 }
 
+/** One side of the crop box: [horizontal] sides (left, right) move sideways, the others (top, bottom) up and down. */
+enum class CropEdge(val horizontal: Boolean, val isStart: Boolean) {
+    Left(true, true),
+    Right(true, false),
+    Top(false, true),
+    Bottom(false, false),
+}
+
 /** Geometry for the crop tool. Rectangles are fractions of the image, see [CropRect]. */
 object CropMath {
 
@@ -92,5 +100,62 @@ object CropMath {
         val left = if (corner.isLeft) anchorX - width else anchorX
         val top = if (corner.isTop) anchorY - height else anchorY
         return CropRect(left, top, left + width, top + height)
+    }
+
+    /**
+     * Drags one side by ([dx], [dy]) (only the part along the side counts) while the opposite side stays put. Free,
+     * only that side moves. With an [aspect] (width/height in pixels) the other direction follows to keep the shape,
+     * growing or shrinking evenly around its own middle and never leaving the image.
+     */
+    fun dragEdge(
+        rect: CropRect,
+        edge: CropEdge,
+        dx: Float,
+        dy: Float,
+        imageWidth: Int,
+        imageHeight: Int,
+        aspect: Float? = null,
+    ): CropRect {
+        val shape = aspect != null && imageWidth > 0 && imageHeight > 0
+        val dir = if (edge.isStart) -1f else 1f
+        if (edge.horizontal) {
+            val anchor = if (edge.isStart) rect.right else rect.left
+            val room = if (edge.isStart) anchor else 1f - anchor
+            val dragged = (if (edge.isStart) rect.left else rect.right) + dx
+            var size = ((dragged - anchor) * dir).coerceIn(min(MIN_SIZE, room), room)
+            var top = rect.top
+            var bottom = rect.bottom
+            if (shape) {
+                // Height as a fraction of the image for each unit of width, to keep the pixel shape.
+                val heightPerWidth = imageWidth / aspect!! / imageHeight
+                val middle = (rect.top + rect.bottom) / 2f
+                val maxSize = 2f * min(middle, 1f - middle) / heightPerWidth
+                size = size.coerceAtMost(maxSize)
+                size = max(size, min(MIN_SIZE / heightPerWidth, min(room, maxSize)))
+                val height = size * heightPerWidth
+                top = middle - height / 2f
+                bottom = middle + height / 2f
+            }
+            val left = if (edge.isStart) anchor - size else anchor
+            return CropRect(left, top, left + size, bottom)
+        }
+        val anchor = if (edge.isStart) rect.bottom else rect.top
+        val room = if (edge.isStart) anchor else 1f - anchor
+        val dragged = (if (edge.isStart) rect.top else rect.bottom) + dy
+        var size = ((dragged - anchor) * dir).coerceIn(min(MIN_SIZE, room), room)
+        var left = rect.left
+        var right = rect.right
+        if (shape) {
+            val widthPerHeight = imageHeight * aspect!! / imageWidth
+            val middle = (rect.left + rect.right) / 2f
+            val maxSize = 2f * min(middle, 1f - middle) / widthPerHeight
+            size = size.coerceAtMost(maxSize)
+            size = max(size, min(MIN_SIZE / widthPerHeight, min(room, maxSize)))
+            val width = size * widthPerHeight
+            left = middle - width / 2f
+            right = middle + width / 2f
+        }
+        val top = if (edge.isStart) anchor - size else anchor
+        return CropRect(left, top, right, top + size)
     }
 }

@@ -237,6 +237,10 @@
 
     <string name="editor_close">Rufe mai gyara</string>
     <string name="editor_reset">Sake saitawa</string>
+    <string name="editor_redo">Sake yi</string>
+    <string name="editor_fit">Daidaita da allo</string>
+    <string name="editor_revert_title">Komawa ainihin hoton?</string>
+    <string name="editor_revert_body">Hoton zai koma yadda yake kafin a fara gyara shi a nan. Gyare-gyaren da ba ka adana ba za su ɓace.</string>
     <string name="editor_save">Ajiye kwafi</string>
     <string name="editor_load_failed">An kasa buɗe wannan hoton</string>
     <string name="editor_tool_crop">Yanke</string>
@@ -306,6 +310,18 @@
     <string name="details_camera">Kyamara</string>
     <string name="details_settings">Saituna</string>
     <string name="details_location">Wuri</string>
+    <string name="details_items">Abubuwa</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Kundaye</string>
+    <string name="details_more_folders">+%d ƙari</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">hoto %d</item>
+        <item quantity="other">hotuna %d</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">bidiyo %d</item>
+        <item quantity="other">bidiyoyi %d</item>
+    </plurals>
 
     <string name="permission_title">Bada izinin shiga hotunanka da bidiyoyinka</string>
     <string name="permission_body">Gallery na buƙatar izinin karanta hotuna da bidiyo a kan na\'urarka domin ta nuna su. Babu abin da ke barin wayarka.</string>
@@ -364,10 +380,34 @@
     <string name="settings_autoplay_videos_summary">Kunna bidiyo ta atomatik idan an buɗe</string>
     <string name="settings_mute_videos">Kashe murya bidiyo ta tsohuwa</string>
     <string name="settings_mute_videos_summary">Fara kunna bidiyo ba tare da murya ba</string>
-    <string name="settings_background_scan">Ci gaba da yin rajista a bango</string>
-    <string name="settings_background_scan_summary">Ci gaba da lissafin hotuna don bincike idan ya zama dole</string>
-    <string name="settings_scan_charging">Sai lokacin caji kawai</string>
-    <string name="settings_scan_charging_summary">Yana jira caja kafin ya yi rajista a bango.</string>
+    <string name="settings_indexing_pause">Dakatar da yin rajista</string>
+    <string name="settings_indexing_pause_summary">Dakatar da bincika sabbin hotuna na ɗan lokaci ba tare da rasa abin da aka riga aka yi wa rajista ba</string>
+    <string name="settings_indexing_schedule">Lokacin yin rajista</string>
+    <string name="settings_indexing_anytime">Kowane lokaci</string>
+    <string name="settings_indexing_anytime_summary">Yana bincika sabbin hotuna yayin da kake amfani da manhajar da kuma a bango</string>
+    <string name="settings_indexing_charging">Yayin caji</string>
+    <string name="settings_indexing_charging_summary">Yana jiran caja kafin ya bincika sabbin hotuna</string>
+    <string name="settings_indexing_night">Da dare</string>
+    <string name="settings_indexing_night_summary">Yana bincike ne kawai da dare (10 PM – 6 AM)</string>
+    <string name="settings_indexing_night_charging">Da dare yayin caji</string>
+    <string name="settings_indexing_night_charging_summary">Yana bincike ne kawai da dare (10 PM – 6 AM) yayin da aka haɗa caja</string>
+    <string name="settings_indexing_resume">Kunna shi kuma</string>
+    <string name="settings_indexing_resume_manual">Har sai na kunna shi</string>
+    <string name="settings_indexing_resume_manual_summary">Zai tsaya har sai ka sake kunna yin rajista da kanka</string>
+    <string name="settings_indexing_resume_ten_pm">Da ƙarfe 10:00 PM</string>
+    <string name="settings_indexing_resume_ten_pm_summary">Zai sake kunnawa da kansa da ƙarfe 10:00 PM na gaba</string>
+    <string name="settings_indexing_resume_24h">Bayan sa\'o\'i 24</string>
+    <string name="settings_indexing_resume_24h_summary">Zai sake kunnawa da kansa sa\'o\'i 24 bayan dakatarwa</string>
+    <string name="settings_indexing_status_paused_manual">An dakatar har sai ka sake kunnawa</string>
+    <string name="settings_indexing_status_paused_until">An dakatar · Zai kunna %1$s</string>
+    <string name="settings_indexing_status_running">Ana yin rajista yanzu</string>
+    <string name="settings_indexing_status_running_progress">Ana yin rajista yanzu · %1$d cikin %2$d</string>
+    <string name="settings_indexing_status_active">Yana aiki · Yana bincika da kansa</string>
+    <string name="settings_indexing_status_waiting_charger">Ana jiran caja</string>
+    <string name="settings_indexing_status_waiting_night">Ana jiran ƙarfe 10:00 PM</string>
+    <string name="settings_indexing_status_waiting_night_charger">Ana jiran ƙarfe 10:00 PM da caja</string>
+    <string name="settings_indexing_time_today">yau da %1$s</string>
+    <string name="settings_indexing_time_tomorrow">gobe da %1$s</string>
     <string name="clip_title">Bayyana hoto</string>
     <string name="clip_summary">Nemo hotuna ta abin da suka nuna, kamar \"kare a bakin teku\".</string>
     <string name="clip_choose_image">Zaɓi samfurin hoto</string>
@@ -527,4 +567,33 @@
     <string name="settings_private_sharing">Raba sirri</string>
     <string name="settings_private_sharing_summary">Cire wuri, lokaci da bayanan kyamara daga hotuna kafin a raba (ana raba bidiyo yadda yake)</string>
     <string name="private_share_failed">Ba a iya cire bayanai daga hoto ba, don haka ba a raba komai ba.</string>
+    <string name="settings_group_support">Tallafi</string>
+    <string name="settings_support_title">Tallafa wa Gallery</string>
+    <string name="settings_support_summary">Gallery kyauta ne. Idan kana son sa, za ka iya nuna soyayya. Wannan yana buɗe shafi a cikin burauzarka (manhajar kanta ba ta amfani da intanet).</string>
+    <string name="settings_expressive_haptics">Girgizar taɓawa</string>
+    <string name="settings_expressive_haptics_summary">Ƙananan girgiza yayin da kake zaɓa, ja ko kunna abubuwa. Kashe domin adana ɗan baturi.</string>
+
+    <string name="share_large_title">A raba abubuwa %1$d?</string>
+    <string name="share_large_message">Raba abubuwa fiye da %1$d a lokaci guda na iya daskare menu na raba. Za ka iya haɗa su cikin fayil ɗin ZIP ko ka raba su %1$d a lokaci guda.</string>
+    <string name="share_large_zip">Raba a matsayin ZIP</string>
+    <string name="share_large_batches">100 a lokaci guda</string>
+    <string name="share_zip_progress_title">Ana ƙirƙirar ZIP</string>
+    <string name="share_preparing_title">Ana shirya rabawa</string>
+    <string name="share_batch_progress_title">Ana shirya rukuni na %1$d cikin %2$d</string>
+    <string name="share_batch_next_title">An raba rukuni na %1$d cikin %2$d</string>
+    <string name="share_batch_next_message">A raba abubuwa %1$d na gaba?</string>
+    <string name="share_batch_next_confirm">Raba na gaba</string>
+    <string name="share_zip_failed">Ba a iya ƙirƙirar fayil ɗin ZIP ba.</string>
+    <string name="progress_count">%1$d cikin %2$d</string>
+    <string name="batch_progress_trash">Ana matsawa zuwa kwandon shara</string>
+    <string name="batch_progress_restore">Ana dawo da abubuwa</string>
+    <string name="batch_progress_delete_forever">Ana gogewa har abada</string>
+    <string name="batch_progress_favorite">Ana sabunta waɗanda aka fi so</string>
+    <string name="batch_progress_lock">Ana matsawa zuwa jakar Kulle</string>
+    <string name="batch_progress_unlock">Ana dawo da su daga jakar Kulle</string>
+    <string name="batch_progress_delete_locked">Ana gogewa daga jakar Kulle</string>
+    <string name="batch_progress_move">Ana matsar da abubuwa</string>
+    <string name="batch_progress_copy">Ana kwafin abubuwa</string>
+    <string name="batch_progress_rename">Ana sake sunan albam</string>
+    <string name="batch_progress_preparing">Ana shiryawa…</string>
 </resources>

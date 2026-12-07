@@ -12,6 +12,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.OvershootInterpolator
+import com.femi.gallery.core.haptics.HapticsGate
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.TimeBar
@@ -172,7 +173,7 @@ class MaterialExpressiveTimeBar @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 setScrubbing(true)
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                if (HapticsGate.enabled) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 scrubPositionMs = xToPosition(event.x)
                 listeners.forEach { it.onScrubStart(this, scrubPositionMs) }
                 invalidate()

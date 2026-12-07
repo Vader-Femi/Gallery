@@ -1,57 +1,55 @@
 package com.femi.gallery.presentation.selection
 
-import com.femi.gallery.domain.model.MediaRef
 import androidx.paging.compose.LazyPagingItems
 import com.femi.gallery.domain.model.MediaItem
+import com.femi.gallery.domain.model.MediaRef
+import com.femi.gallery.domain.model.TimelineGranularity
 import com.femi.gallery.domain.model.TimelineSection
 import com.femi.gallery.domain.model.toRef
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Toggles selection of all items in [section]:
- * If every loaded item in the section is already selected, removes them all from the selection;
- * otherwise adds all loaded items in the section to the selection.
+ * Toggles selection of all items in [section] across the whole library (including pages not
+ * yet loaded into [items]), falling back to the loaded items in [items] if needed.
  */
 fun toggleSectionSelection(
     section: TimelineSection,
+    granularity: TimelineGranularity,
     items: LazyPagingItems<MediaItem>,
-    selectedIds: Set<Long>,
     controller: MediaSelectionController,
 ) {
-    toggleSectionSelection(section, items, selectedIds, controller::addAll, controller::removeAll)
+    controller.toggleSection(section, granularity, loadedSectionRefs(section, items))
 }
 
 /**
- * Overload for screens that only have a [SelectionManager] (such as the photo picker).
+ * Overload for callers such as the photo picker that delegate section toggling directly.
  */
 fun toggleSectionSelection(
     section: TimelineSection,
+    granularity: TimelineGranularity,
     items: LazyPagingItems<MediaItem>,
-    selectedIds: Set<Long>,
-    manager: SelectionManager,
+    onToggle: (TimelineSection, TimelineGranularity, List<MediaRef>) -> Unit,
 ) {
-    toggleSectionSelection(section, items, selectedIds, manager::addAll, manager::removeAll)
+    onToggle(section, granularity, loadedSectionRefs(section, items))
 }
 
-private inline fun toggleSectionSelection(
+/** Returns whether every item in [section] is currently selected, including unloaded pages. */
+fun SelectionManager.State.isSectionSelected(
+    section: TimelineSection,
+    granularity: TimelineGranularity,
+    items: LazyPagingItems<MediaItem>,
+): Boolean = isSectionSelected(section, granularity) { idx ->
+    if (idx in 0 until items.itemCount) items.peek(idx)?.id else null
+}
+
+private fun loadedSectionRefs(
     section: TimelineSection,
     items: LazyPagingItems<MediaItem>,
-    selectedIds: Set<Long>,
-    addAll: (List<MediaRef>) -> Unit,
-    removeAll: (Set<Long>) -> Unit,
-) {
-    val refs = (section.startIndex until section.startIndex + section.count).mapNotNull { i ->
+): List<MediaRef> =
+    (section.startIndex until section.startIndex + section.count).mapNotNull { i ->
         if (i in 0 until items.itemCount) items.peek(i)?.toRef() else null
     }
-    if (refs.isEmpty()) return
-    val allSelected = refs.all { it.id in selectedIds }
-    if (allSelected) {
-        removeAll(refs.map { it.id }.toSet())
-    } else {
-        addAll(refs)
-    }
-}
 
 /**
  * Modifies the media selection in the index range between [startIndex] and [endIndex] inclusive,

@@ -33,10 +33,13 @@ import com.femi.gallery.presentation.pictures.TimelineGrid
 import com.femi.gallery.presentation.selection.SelectionBottomBar
 import com.femi.gallery.presentation.selection.SelectionHost
 import com.femi.gallery.presentation.selection.SelectionTopBar
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,16 +113,17 @@ fun ImagesScreen(
                     .padding(top = innerPadding.calculateTopPadding()),
                 selectionActive = selectionState.active,
                 selectedIds = selectionState.ids,
+                isSectionSelected = { section -> selectionState.isSectionSelected(section, zoom.granularity, items) },
                 onMediaView = { mediaIndex, item -> onMediaClick(mediaIndex, item.id, "images") },
                 onHeaderClick = { section ->
-                    toggleSectionSelection(section, items, selectionState.ids, viewModel.selection)
+                    toggleSectionSelection(section, zoom.granularity, items, viewModel.selection)
                 },
                 onDragSelectRange = { start, end ->
                     selectMediaRange(start, end, items, viewModel.selection, dragBaseSelection)
                 },
                 viewed = viewed,
                 onViewedConsumed = onViewedConsumed,
-                emptyContent = { EmptyState(stringResource(R.string.images_empty)) },
+                emptyContent = { EmptyState(stringResource(R.string.images_empty), icon = Icons.Outlined.Image) },
             )
         }
 

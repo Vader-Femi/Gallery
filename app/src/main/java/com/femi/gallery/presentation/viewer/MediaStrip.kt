@@ -96,7 +96,8 @@ internal fun MediaStrip(
         }
     }
 
-    val surface = MaterialTheme.colorScheme.surface
+    // Tonal like the bars above and below it, so there is no seam between them.
+    val surface = MaterialTheme.colorScheme.surfaceContainer
 
     // Scrubbing video when expanded: ONLY when user physically drags/swipes the strip with their finger.
     LaunchedEffect(listState, pagerState, expandedPageIndex, isDragged) {

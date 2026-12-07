@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.navigation
 
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,6 +16,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -48,6 +51,9 @@ import com.femi.gallery.presentation.viewer.ViewerSession
  * All screens of the app. The grid screens and the viewer share a [androidx.compose.animation.SharedTransitionLayout], so a
  * tapped thumbnail grows into the viewer and the viewer's photo shrinks back into the grid.
  */
+/** The editor and the trim screen open over the viewer, which fades into them (see ViewerSession.beginHandOverToEditor). */
+private fun NavDestination.isEditing(): Boolean = hasRoute<GalleryRoutes.Editor>() || hasRoute<GalleryRoutes.Trim>()
+
 internal const val EnterFadeMillis = 180
 internal const val ExitFadeMillis = 120
 internal const val EnterSlideMillis = 300
@@ -120,7 +126,10 @@ fun GalleryNavHost(
             val initialRoute = initialState.destination.route
             val targetRoute = targetState.destination.route
 
-            if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
+            if (targetState.destination.isEditing()) {
+                // The screen under the viewer stays put while the editor (or the trim screen) opens over it.
+                ExitTransition.None
+            } else if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
                 val initialIdx = topLevelIndex(initialRoute)
                 val targetIdx = topLevelIndex(targetRoute)
                 val slideDirection = if (targetIdx > initialIdx) -1 else 1
@@ -141,7 +150,10 @@ fun GalleryNavHost(
             val initialRoute = initialState.destination.route
             val targetRoute = targetState.destination.route
 
-            if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
+            if (initialState.destination.isEditing()) {
+                // Closing the editor or the trim screen: the screen under it simply comes back as it fades.
+                fadeIn(tween(EnterFadeMillis))
+            } else if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
                 val initialIdx = topLevelIndex(initialRoute)
                 val targetIdx = topLevelIndex(targetRoute)
                 val slideDirection = if (targetIdx > initialIdx) 1 else -1
@@ -363,14 +375,33 @@ fun GalleryNavHost(
                 onClose = { navController.popBackStack() },
             )
         }
-        composable<GalleryRoutes.Editor> {
+        composable<GalleryRoutes.Editor>(
+            // The viewer fades into the editor (see ViewerSession.beginHandOverToEditor): the editor itself only
+            // fades and settles, and closing it fades it back to the grid, instead of sliding in from the side.
+            enterTransition = { fadeIn(tween(EnterFadeMillis)) },
+            exitTransition = { fadeOut(tween(ExitFadeMillis)) },
+            popEnterTransition = { fadeIn(tween(EnterFadeMillis)) },
+            popExitTransition = {
+                fadeOut(tween(EnterSlideMillis)) + scaleOut(tween(EnterSlideMillis), targetScale = 0.96f)
+            },
+        ) {
             EditorScreen(
                 onClose = { navController.popBackStack() },
+                onReady = viewerSession::finishHandOverToEditor,
             )
         }
-        composable<GalleryRoutes.Trim> {
+        composable<GalleryRoutes.Trim>(
+            // Like the editor: the viewer fades into it, and it only fades itself.
+            enterTransition = { fadeIn(tween(EnterFadeMillis)) },
+            exitTransition = { fadeOut(tween(ExitFadeMillis)) },
+            popEnterTransition = { fadeIn(tween(EnterFadeMillis)) },
+            popExitTransition = {
+                fadeOut(tween(EnterSlideMillis)) + scaleOut(tween(EnterSlideMillis), targetScale = 0.96f)
+            },
+        ) {
             TrimScreen(
                 onClose = { navController.popBackStack() },
+                onReady = viewerSession::finishHandOverToEditor,
             )
         }
         composable<GalleryRoutes.Settings> {

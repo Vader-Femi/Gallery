@@ -1,0 +1,72 @@
+package com.femi.gallery.presentation.common
+
+import android.os.SystemClock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.femi.gallery.core.haptics.HapticThrottle
+import com.femi.gallery.core.haptics.HapticWeight
+import com.femi.gallery.core.haptics.HapticsGate
+import com.femi.gallery.domain.repository.SettingsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+
+/** Haptics that are only a light tick; the rest are felt as taps or clicks. */
+private val LightHaptics = setOf(
+    HapticFeedbackType.TextHandleMove,
+    HapticFeedbackType.SegmentTick,
+    HapticFeedbackType.SegmentFrequentTick,
+    HapticFeedbackType.ContextClick,
+    HapticFeedbackType.KeyboardTap,
+    HapticFeedbackType.VirtualKey,
+)
+
+/**
+ * The haptic feedback of the whole app: the system's, but silent when the person turned expressive haptics off in
+ * Settings, and with the light ticks spaced so that they are not a buzz. Put in `LocalHapticFeedback` once, at the
+ * top, so that everything that asks for a haptic follows the setting, with no code of its own for it.
+ */
+class GatedHapticFeedback(
+    private val delegate: HapticFeedback,
+    private val throttle: HapticThrottle = HapticThrottle(),
+    private val clock: () -> Long = { SystemClock.uptimeMillis() },
+) : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+        if (!HapticsGate.enabled) return
+        val weight = if (hapticFeedbackType in LightHaptics) HapticWeight.Light else HapticWeight.Strong
+        if (!throttle.shouldPlay(weight, clock())) return
+        delegate.performHapticFeedback(hapticFeedbackType)
+    }
+}
+
+@HiltViewModel
+class HapticsViewModel @Inject constructor(
+    settingsRepository: SettingsRepository,
+) : ViewModel() {
+    /** Starts from the saved value, so the first screen already follows it. */
+    val enabled: StateFlow<Boolean> = settingsRepository.expressiveHaptics
+        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsRepository.getExpressiveHapticsSync())
+}
+
+/** Makes every haptic below follow the "Expressive haptics" setting. Goes inside the theme, around the app. */
+@Composable
+fun ProvideExpressiveHaptics(content: @Composable () -> Unit) {
+    val viewModel: HapticsViewModel = hiltViewModel()
+    val enabled by viewModel.enabled.collectAsStateWithLifecycle()
+    SideEffect { HapticsGate.enabled = enabled }
+    val system = LocalHapticFeedback.current
+    val gated = remember(system) { GatedHapticFeedback(system) }
+    CompositionLocalProvider(LocalHapticFeedback provides gated, content = content)
+}

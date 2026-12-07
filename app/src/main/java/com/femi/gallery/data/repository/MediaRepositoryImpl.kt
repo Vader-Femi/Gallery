@@ -30,9 +30,11 @@ import com.femi.gallery.domain.repository.StoryEditStore
 import com.femi.gallery.domain.search.SearchCriteria
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.model.HiddenAlbumsKey
+import com.femi.gallery.domain.model.TimelineGranularity
 import com.femi.gallery.domain.model.TimelineGrouper
 import com.femi.gallery.domain.model.TimelineSection
 import com.femi.gallery.domain.model.WriteRequest
+import com.femi.gallery.domain.model.toRef
 import com.femi.gallery.domain.repository.MediaRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,6 +136,17 @@ class MediaRepositoryImpl @Inject constructor(
 
     override suspend fun getDetails(item: MediaItem): MediaDetails = exifReader.read(item)
 
+    override suspend fun getItemsByIds(ids: List<Long>, bucketId: Long?): List<MediaItem> {
+        if (ids.isEmpty()) return emptyList()
+        if (bucketId == SpecialAlbums.LOCKED) {
+            val idSet = ids.toSet()
+            return lockedStore.list().filter { it.id in idSet }
+        }
+        return ids.distinct().chunked(ID_BATCH_SIZE).flatMap { chunk ->
+            dataSource.loadByIds(chunk.toLongArray(), bucketId = bucketId)
+        }
+    }
+
     override suspend fun getAlbumName(bucketId: Long): String = dataSource.loadAlbumName(bucketId)
 
     override suspend fun getAllRefs(bucketId: Long?, search: SearchCriteria?): List<MediaRef> =
@@ -143,8 +156,23 @@ class MediaRepositoryImpl @Inject constructor(
             dataSource.loadRefs(bucketId, search)
         }
 
+    override suspend fun getSectionRefs(
+        epochDay: Long,
+        granularity: TimelineGranularity,
+        bucketId: Long?,
+        search: SearchCriteria?,
+    ): List<MediaRef> =
+        if (bucketId == SpecialAlbums.LOCKED) {
+            val (startSec, endSec) = TimelineGrouper.periodBoundsSeconds(epochDay, granularity)
+            lockedStore.list()
+                .filter { (it.dateTakenMillis / 1000L) in startSec until endSec }
+                .map { it.toRef() }
+        } else {
+            dataSource.loadSectionRefs(epochDay, granularity, bucketId, search)
+        }
+
     override suspend fun createWriteRequests(uris: List<String>): List<WriteRequest> =
-        dataSource.createWriteRequests(uris).map(::WriteRequest)
+        dataSource.createWriteRequests(uris).map { WriteRequest(it.request, it.uris) }
 
     override suspend fun moveToFolder(uris: List<String>, relativePath: String): Int =
         dataSource.moveItems(uris, relativePath)
@@ -159,13 +187,13 @@ class MediaRepositoryImpl @Inject constructor(
     override suspend fun deleteLockedItems(ids: List<Long>) = lockedStore.delete(ids)
 
     override suspend fun createTrashRequests(uris: List<String>, trash: Boolean): List<WriteRequest> =
-        dataSource.createTrashRequests(uris, trash).map(::WriteRequest)
+        dataSource.createTrashRequests(uris, trash).map { WriteRequest(it.request, it.uris) }
 
     override suspend fun createDeleteRequests(uris: List<String>): List<WriteRequest> =
-        dataSource.createDeleteRequests(uris).map(::WriteRequest)
+        dataSource.createDeleteRequests(uris).map { WriteRequest(it.request, it.uris) }
 
     override suspend fun createFavoriteRequests(uris: List<String>, favorite: Boolean): List<WriteRequest> =
-        dataSource.createFavoriteRequests(uris, favorite).map(::WriteRequest)
+        dataSource.createFavoriteRequests(uris, favorite).map { WriteRequest(it.request, it.uris) }
 
     override fun observeTimeline(bucketId: Long?, search: SearchCriteria?): Flow<List<TimelineSection>> =
         if (bucketId == SpecialAlbums.LOCKED) {
@@ -400,5 +428,6 @@ class MediaRepositoryImpl @Inject constructor(
         const val CHANGE_DEBOUNCE_MS = 300L
         const val MAX_STORIES = 300
         const val COVER_BATCH_SIZE = 300
+        const val ID_BATCH_SIZE = 500
     }
 }

@@ -237,6 +237,10 @@
 
     <string name="editor_close">Mechie onye nchịkọta</string>
     <string name="editor_reset">Tọgharịa</string>
+    <string name="editor_redo">Mee ọzọ</string>
+    <string name="editor_fit">Kwesị ihuenyo</string>
+    <string name="editor_revert_title">Laghachi n\'ihe mbụ?</string>
+    <string name="editor_revert_body">Foto ahụ ga-alaghachi dị ka ọ dị tupu e dezie ya ebe a. Mgbanwe ndị ị zọpụtabeghị ga-efu.</string>
     <string name="editor_save">Chekwaa otu oyiri</string>
     <string name="editor_load_failed">Enweghị ike imepe foto a</string>
     <string name="editor_tool_crop">Kpụchaa</string>
@@ -306,6 +310,18 @@
     <string name="details_camera">Igwefoto</string>
     <string name="details_settings">Ntọala</string>
     <string name="details_location">Ebe</string>
+    <string name="details_items">Ihe</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Nchekwa</string>
+    <string name="details_more_folders">+%d ndị ọzọ</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">foto %d</item>
+        <item quantity="other">foto %d</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">vidiyo %d</item>
+        <item quantity="other">vidiyo %d</item>
+    </plurals>
 
     <string name="permission_title">Kwe ka ịnweta foto na vidiyo gị</string>
     <string name="permission_body">Gallery chọrọ ikike ịgụ foto na vidiyo dị na ngwaọrụ gị ka o wee nwee ike igosi ha. Ọ dịghị ihe ahapụghị ekwentị gị.</string>
@@ -364,10 +380,34 @@
     <string name="settings_autoplay_videos_summary">Kpọọ vidiyo na-akpaghị aka mgbe emepere ya</string>
     <string name="settings_mute_videos">Gbanyụọ ụda vidiyo na mbụ</string>
     <string name="settings_mute_videos_summary">Maliite ịkpọ vidiyo na-enweghị ụda</string>
-    <string name="settings_background_scan">Gaa n’ihu na-edepụta n’azụ</string>
-    <string name="settings_background_scan_summary">Gaa n’ihu na-edepụta foto maka nchọpụta ma ọ bụrụ na ọ dị mkpa</string>
-    <string name="settings_scan_charging">Naanị mgbe a na-ebu ya</string>
-    <string name="settings_scan_charging_summary">Na-echere ihe nbu tupu ya edepụta n’azụ.</string>
+    <string name="settings_indexing_pause">Kwụsị idepụta nwa oge</string>
+    <string name="settings_indexing_pause_summary">Kwụsị ịgụ foto ọhụrụ nwa oge n\'efughị ihe edepụtaralarị</string>
+    <string name="settings_indexing_schedule">Mgbe a ga-edepụta</string>
+    <string name="settings_indexing_anytime">Oge ọ bụla</string>
+    <string name="settings_indexing_anytime_summary">Na-agụ foto ọhụrụ mgbe ị na-eji ngwa a nakwa n\'azụ</string>
+    <string name="settings_indexing_charging">Mgbe a na-ebu ya</string>
+    <string name="settings_indexing_charging_summary">Na-echere ihe nbu tupu ya agụọ foto ọhụrụ</string>
+    <string name="settings_indexing_night">N\'abalị</string>
+    <string name="settings_indexing_night_summary">Na-agụ naanị n\'abalị (10 PM – 6 AM)</string>
+    <string name="settings_indexing_night_charging">N\'abalị mgbe a na-ebu ya</string>
+    <string name="settings_indexing_night_charging_summary">Na-agụ naanị n\'abalị (10 PM – 6 AM) mgbe etinyere ya n\'ọkụ</string>
+    <string name="settings_indexing_resume">Gbanye ya ọzọ</string>
+    <string name="settings_indexing_resume_manual">Ruo mgbe m gbanyere ya</string>
+    <string name="settings_indexing_resume_manual_summary">Ọ na-akwụsị ruo mgbe ị gbanyere idepụta ọzọ n\'onwe gị</string>
+    <string name="settings_indexing_resume_ten_pm">Na 10:00 PM</string>
+    <string name="settings_indexing_resume_ten_pm_summary">Na-agbanye onwe ya na 10:00 PM na-abịanụ</string>
+    <string name="settings_indexing_resume_24h">Mgbe awa 24 gachara</string>
+    <string name="settings_indexing_resume_24h_summary">Na-agbanye onwe ya awa 24 mgbe a kwụsịrị ya</string>
+    <string name="settings_indexing_status_paused_manual">Akwụsịla ruo mgbe ị gbanyere ya</string>
+    <string name="settings_indexing_status_paused_until">Akwụsịla · Ga-agbanye %1$s</string>
+    <string name="settings_indexing_status_running">Na-edepụta ugbu a</string>
+    <string name="settings_indexing_status_running_progress">Na-edepụta ugbu a · %1$d nke %2$d</string>
+    <string name="settings_indexing_status_active">Ọ na-arụ ọrụ · Na-agụ n\'onwe ya</string>
+    <string name="settings_indexing_status_waiting_charger">Na-echere ihe nbu</string>
+    <string name="settings_indexing_status_waiting_night">Na-echere 10:00 PM</string>
+    <string name="settings_indexing_status_waiting_night_charger">Na-echere 10:00 PM na ihe nbu</string>
+    <string name="settings_indexing_time_today">taa na %1$s</string>
+    <string name="settings_indexing_time_tomorrow">echi na %1$s</string>
     <string name="clip_title">Kọwaa foto</string>
     <string name="clip_summary">Chọọ foto site na ihe ha na-egosi, dị ka \"nkịta n\'ụsọ osimiri\".</string>
     <string name="clip_choose_image">Họrọ ụdị foto</string>
@@ -526,4 +566,33 @@
     <string name="settings_private_sharing">Kekọrịta na nzuzo</string>
     <string name="settings_private_sharing_summary">Wepụ ebe, oge na nkọwa kamera na foto tupu a kekọrịta (a na-ekekọrịta vidiyo dị ka ọ dị)</string>
     <string name="private_share_failed">Enweghị ike iwepụ nkọwa na foto, ya mere ekekọrịtaghị ihe ọ bụla.</string>
+    <string name="settings_group_support">Nkwado</string>
+    <string name="settings_support_title">Kwado Gallery</string>
+    <string name="settings_support_summary">Gallery bụ n\'efu. Ọ bụrụ na ọ masịrị gị, ị nwere ike igosi ịhụnanya. Nke a na-emepe peeji na brawza gị (ngwa ahụ n\'onwe ya anaghị eji ịntanetị).</string>
+    <string name="settings_expressive_haptics">Jijiji mmetụ aka</string>
+    <string name="settings_expressive_haptics_summary">Obere jijiji mgbe ị na-ahọrọ, na-adọkpụ ma ọ bụ na-agbanwe ihe. Gbanyụọ iji chekwaa obere batrị.</string>
+
+    <string name="share_large_title">Kekọrịta ihe %1$d?</string>
+    <string name="share_large_message">Ikekọrịta ihe karịrị %1$d n\'otu oge nwere ike ime ka menu nkekọrịta kwụsị. Ị nwere ike ijikọ ha n\'ime faịlụ ZIP ma ọ bụ kekọrịta ha %1$d n\'otu oge.</string>
+    <string name="share_large_zip">Kekọrịta dị ka ZIP</string>
+    <string name="share_large_batches">100 n\'otu oge</string>
+    <string name="share_zip_progress_title">Na-emepụta ZIP</string>
+    <string name="share_preparing_title">Na-akwado ikekọrịta</string>
+    <string name="share_batch_progress_title">Na-akwado otu %1$d nke %2$d</string>
+    <string name="share_batch_next_title">Ekekọrịtala otu %1$d nke %2$d</string>
+    <string name="share_batch_next_message">Kekọrịta ihe %1$d na-esote?</string>
+    <string name="share_batch_next_confirm">Kekọrịta nke ọzọ</string>
+    <string name="share_zip_failed">Enweghị ike ịmepụta faịlụ ZIP.</string>
+    <string name="progress_count">%1$d nke %2$d</string>
+    <string name="batch_progress_trash">Na-ebufe na nkata ahịhịa</string>
+    <string name="batch_progress_restore">Na-eweghachi ihe</string>
+    <string name="batch_progress_delete_forever">Na-ehichapụ kpamkpam</string>
+    <string name="batch_progress_favorite">Na-emelite ọkacha mmasị</string>
+    <string name="batch_progress_lock">Na-ebufe na folda akpọchiri</string>
+    <string name="batch_progress_unlock">Na-eweghachi site na folda akpọchiri</string>
+    <string name="batch_progress_delete_locked">Na-ehichapụ site na folda akpọchiri</string>
+    <string name="batch_progress_move">Na-ebugharị ihe</string>
+    <string name="batch_progress_copy">Na-edepụtaghachi ihe</string>
+    <string name="batch_progress_rename">Na-agbanwe aha albọm</string>
+    <string name="batch_progress_preparing">Na-akwado…</string>
 </resources>

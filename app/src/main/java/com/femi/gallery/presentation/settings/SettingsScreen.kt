@@ -1,10 +1,19 @@
 package com.femi.gallery.presentation.settings
 
-import androidx.compose.animation.AnimatedVisibility
+import android.net.Uri
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.Context
+import android.content.ActivityNotFoundException
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +24,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -27,37 +35,36 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Brightness6
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,16 +81,44 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.core.content.ContextCompat
-import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.R
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
+import com.femi.gallery.domain.scan.IndexingLiveState
+import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingResumeMode
+import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.common.HugeTopAppBar
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.femi.gallery.presentation.common.springyPress
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Date
+import kotlin.time.Duration.Companion.seconds
+import com.femi.gallery.presentation.common.ExpressiveToggleGroup
 
 private data class LanguageOption(
     val tag: String,
@@ -121,6 +156,59 @@ private val sortOptions = listOf(
     SortOption(AlbumSortOption.Count, R.string.settings_album_sort_count),
 )
 
+private data class IndexingScheduleOption(
+    val schedule: IndexingSchedule,
+    val nameRes: Int,
+    val summaryRes: Int,
+)
+
+private val indexingScheduleOptions = listOf(
+    IndexingScheduleOption(
+        IndexingSchedule.Anytime,
+        R.string.settings_indexing_anytime,
+        R.string.settings_indexing_anytime_summary,
+    ),
+    IndexingScheduleOption(
+        IndexingSchedule.WhileCharging,
+        R.string.settings_indexing_charging,
+        R.string.settings_indexing_charging_summary,
+    ),
+    IndexingScheduleOption(
+        IndexingSchedule.AtNight,
+        R.string.settings_indexing_night,
+        R.string.settings_indexing_night_summary,
+    ),
+    IndexingScheduleOption(
+        IndexingSchedule.AtNightWhileCharging,
+        R.string.settings_indexing_night_charging,
+        R.string.settings_indexing_night_charging_summary,
+    ),
+)
+
+private data class IndexingResumeOption(
+    val mode: IndexingResumeMode,
+    val nameRes: Int,
+    val summaryRes: Int,
+)
+
+private val indexingResumeOptions = listOf(
+    IndexingResumeOption(
+        IndexingResumeMode.UntilITurnItOn,
+        R.string.settings_indexing_resume_manual,
+        R.string.settings_indexing_resume_manual_summary,
+    ),
+    IndexingResumeOption(
+        IndexingResumeMode.AtTenPm,
+        R.string.settings_indexing_resume_ten_pm,
+        R.string.settings_indexing_resume_ten_pm_summary,
+    ),
+    IndexingResumeOption(
+        IndexingResumeMode.In24Hours,
+        R.string.settings_indexing_resume_24h,
+        R.string.settings_indexing_resume_24h_summary,
+    ),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -136,18 +224,70 @@ fun SettingsScreen(
     var languageExpanded by remember { mutableStateOf(false) }
 
     val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    var themeExpanded by remember { mutableStateOf(false) }
 
     val autoplayEnabled by viewModel.autoplayVideos.collectAsStateWithLifecycle()
     val muteEnabled by viewModel.muteVideos.collectAsStateWithLifecycle()
-    val backgroundScan by viewModel.backgroundScan.collectAsStateWithLifecycle()
+    val indexingPaused by viewModel.indexingPaused.collectAsStateWithLifecycle()
+    val indexingSchedule by viewModel.indexingSchedule.collectAsStateWithLifecycle()
+    val indexingResumeMode by viewModel.indexingResumeMode.collectAsStateWithLifecycle()
+    val indexingResumeAtMillis by viewModel.indexingResumeAtMillis.collectAsStateWithLifecycle()
+    val liveScanProgress by viewModel.liveScanProgress.collectAsStateWithLifecycle()
+    var indexingScheduleExpanded by remember { mutableStateOf(false) }
+    var indexingResumeExpanded by remember { mutableStateOf(false) }
+    var isCharging by remember { mutableStateOf(BackgroundScans.isDeviceCharging(context)) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL ||
+                    plugged != 0
+            }
+        }
+        val sticky = ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        if (sticky != null) {
+            val status = sticky.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val plugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL ||
+                plugged != 0
+        }
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    LaunchedEffect(indexingPaused, indexingResumeAtMillis) {
+        nowMillis = System.currentTimeMillis()
+        viewModel.checkIndexingAutoResume()
+        while (true) {
+            val resumeAt = indexingResumeAtMillis
+            val waitSeconds = if (indexingPaused && resumeAt != null && resumeAt > nowMillis) {
+                val remainingMs = (resumeAt - nowMillis).coerceAtLeast(1_000L)
+                minOf(15_000L, remainingMs)
+            } else {
+                15_000L
+            }
+            delay((waitSeconds / 1_000L).coerceAtLeast(1L).seconds)
+            nowMillis = System.currentTimeMillis()
+            if (indexingPaused && resumeAt != null && nowMillis >= resumeAt) {
+                viewModel.checkIndexingAutoResume()
+            }
+        }
+    }
+
     val faceRecognition by viewModel.faceRecognition.collectAsStateWithLifecycle()
     val privateSharing by viewModel.privateSharing.collectAsStateWithLifecycle()
+    val expressiveHaptics by viewModel.expressiveHaptics.collectAsStateWithLifecycle()
     var showEraseFaces by remember { mutableStateOf(false) }
-    val scanOnlyCharging by viewModel.scanOnlyWhileCharging.collectAsStateWithLifecycle()
 
     val currentSortOption by viewModel.albumSortOption.collectAsStateWithLifecycle()
-    var sortExpanded by remember { mutableStateOf(false) }
 
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     var showHideAlbumsDialog by remember { mutableStateOf(false) }
@@ -157,9 +297,13 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
-    val toggleBackgroundScan: (Boolean) -> Unit = { enabled ->
-        viewModel.setBackgroundScan(enabled)
-        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val haptic = LocalHapticFeedback.current
+    val toggleIndexingPaused: (Boolean) -> Unit = { paused ->
+        indexingScheduleExpanded = false
+        indexingResumeExpanded = false
+        haptic.performHapticFeedback(if (paused) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        viewModel.setIndexingPaused(paused)
+        if (!paused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -168,14 +312,6 @@ fun SettingsScreen(
 
     val selectedLanguageName = stringResource(
         languageOptions.find { it.tag == selectedTag }?.nameRes ?: R.string.language_system
-    )
-
-    val selectedThemeName = stringResource(
-        themeOptions.find { it.mode == currentThemeMode }?.nameRes ?: R.string.theme_system
-    )
-
-    val selectedSortName = stringResource(
-        sortOptions.find { it.option == currentSortOption }?.nameRes ?: R.string.settings_album_sort_recency
     )
 
     val deletedCount by viewModel.deletedEmptyAlbumsCount.collectAsStateWithLifecycle()
@@ -197,17 +333,19 @@ fun SettingsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     if (showEraseFaces) {
-        AlertDialog(
+        ExpressiveAlertDialog(
+            destructive = true,
+            icon = Icons.Outlined.DeleteForever,
             onDismissRequest = { showEraseFaces = false },
             title = { Text(stringResource(R.string.settings_face_erase_title)) },
             text = { Text(stringResource(R.string.settings_face_erase_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     showEraseFaces = false
                     viewModel.setFaceRecognition(false)
                 }) { Text(stringResource(R.string.settings_face_erase_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { showEraseFaces = false }) { Text(stringResource(R.string.picker_cancel)) } },
+            dismissButton = { ExpressiveDialogButton(onClick = { showEraseFaces = false }) { Text(stringResource(R.string.picker_cancel)) } },
         )
     }
 
@@ -295,19 +433,26 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_theme),
                                 summary = stringResource(R.string.settings_theme_summary),
                             )
-                            SettingDropdown(
-                                selectedName = selectedThemeName,
-                                expanded = themeExpanded,
-                                onExpandedChange = { themeExpanded = it },
-                                items = themeOptions.map { stringResource(it.nameRes) },
-                                onItemSelected = { index ->
-                                    val option = themeOptions[index]
-                                    themeExpanded = false
-                                    viewModel.setThemeMode(option.mode)
-                                },
+                            ExpressiveToggleGroup(
+                                options = themeOptions.map { stringResource(it.nameRes) },
+                                selectedIndex = themeOptions.indexOfFirst { it.mode == currentThemeMode }.coerceAtLeast(0),
+                                onSelect = { index -> viewModel.setThemeMode(themeOptions[index].mode) },
                             )
                         }
                     }
+
+                    // Little taps and ticks; off saves a little battery.
+                    SettingSwitchCard(
+                        icon = Icons.Outlined.Vibration,
+                        title = stringResource(R.string.settings_expressive_haptics),
+                        summary = stringResource(R.string.settings_expressive_haptics_summary),
+                        checked = expressiveHaptics,
+                        onCheckedChange = { enabled ->
+                            // Open the gate at once, so that the tap that confirms "on" is felt.
+                            if (enabled) HapticsGate.enabled = true
+                            viewModel.setExpressiveHaptics(enabled)
+                        },
+                    )
                 }
             }
 
@@ -331,16 +476,10 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_album_sort),
                                 summary = stringResource(R.string.settings_album_sort_summary),
                             )
-                            SettingDropdown(
-                                selectedName = selectedSortName,
-                                expanded = sortExpanded,
-                                onExpandedChange = { sortExpanded = it },
-                                items = sortOptions.map { stringResource(it.nameRes) },
-                                onItemSelected = { index ->
-                                    val option = sortOptions[index]
-                                    sortExpanded = false
-                                    viewModel.setAlbumSortOption(option.option)
-                                },
+                            ExpressiveToggleGroup(
+                                options = sortOptions.map { stringResource(it.nameRes) },
+                                selectedIndex = sortOptions.indexOfFirst { it.option == currentSortOption }.coerceAtLeast(0),
+                                onSelect = { index -> viewModel.setAlbumSortOption(sortOptions[index].option) },
                             )
                         }
                     }
@@ -387,7 +526,51 @@ fun SettingsScreen(
 
             SettingsGroup(title = stringResource(R.string.settings_group_indexing)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Library scans in the background
+                    val selectedSchedule = indexingScheduleOptions.find { it.schedule == indexingSchedule }
+                        ?: indexingScheduleOptions.last()
+                    val selectedScheduleName = stringResource(selectedSchedule.nameRes)
+                    val selectedResume = indexingResumeOptions.find { it.mode == indexingResumeMode }
+                        ?: indexingResumeOptions.first()
+                    val selectedResumeName = stringResource(selectedResume.nameRes)
+
+                    val liveState = IndexingPolicy.liveState(
+                        paused = indexingPaused,
+                        resumeAtMillis = indexingResumeAtMillis,
+                        nowEpochMillis = nowMillis,
+                        schedule = indexingSchedule,
+                        isCharging = isCharging,
+                        isAnyScanRunning = liveScanProgress.isRunning,
+                        nowTime = LocalTime.now(),
+                    )
+                    val statusText = when (liveState) {
+                        IndexingLiveState.PausedUntilManual ->
+                            stringResource(R.string.settings_indexing_status_paused_manual)
+                        IndexingLiveState.PausedUntilTime -> {
+                            val formattedTime = indexingResumeAtMillis?.let { formatResumeTime(context, it, nowMillis) }.orEmpty()
+                            stringResource(R.string.settings_indexing_status_paused_until, formattedTime)
+                        }
+                        IndexingLiveState.IndexingNow -> {
+                            if (liveScanProgress.total > 0) {
+                                stringResource(
+                                    R.string.settings_indexing_status_running_progress,
+                                    liveScanProgress.scanned,
+                                    liveScanProgress.total,
+                                )
+                            } else {
+                                stringResource(R.string.settings_indexing_status_running)
+                            }
+                        }
+                        IndexingLiveState.Active ->
+                            stringResource(R.string.settings_indexing_status_active)
+                        IndexingLiveState.WaitingForCharger ->
+                            stringResource(R.string.settings_indexing_status_waiting_charger)
+                        IndexingLiveState.WaitingForNight ->
+                            stringResource(R.string.settings_indexing_status_waiting_night)
+                        IndexingLiveState.WaitingForNightAndCharger ->
+                            stringResource(R.string.settings_indexing_status_waiting_night_charger)
+                    }
+
+                    // Pause switch + live status + schedule/auto-resume dropdown
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -395,53 +578,94 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { toggleBackgroundScan(!backgroundScan) }
+                                    .clickable { toggleIndexingPaused(!indexingPaused) }
                                     .padding(20.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                SettingCardHeader(
-                                    icon = Icons.Outlined.Sync,
-                                    title = stringResource(R.string.settings_background_scan),
-                                    summary = stringResource(R.string.settings_background_scan_summary),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Switch(
-                                    checked = backgroundScan,
-                                    onCheckedChange = { toggleBackgroundScan(it) },
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    SettingCardHeader(
+                                        icon = Icons.Outlined.PauseCircle,
+                                        title = stringResource(R.string.settings_indexing_pause),
+                                        summary = stringResource(R.string.settings_indexing_pause_summary),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = indexingPaused,
+                                        onCheckedChange = { toggleIndexingPaused(it) },
+                                    )
+                                }
+
+                                IndexingStatusPill(
+                                    liveState = liveState,
+                                    text = statusText,
                                 )
                             }
 
-                            AnimatedVisibility(
-                                visible = backgroundScan,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut(),
-                            ) {
-                                Column {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 20.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                                    )
-                                    Row(
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                            )
+
+                            AnimatedContent(
+                                targetState = indexingPaused,
+                                transitionSpec = {
+                                    (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically())
+                                },
+                                label = "indexingCardMode",
+                            ) { paused ->
+                                if (paused) {
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { viewModel.setScanOnlyWhileCharging(!scanOnlyCharging) }
                                             .padding(20.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
                                         SettingCardHeader(
-                                            icon = Icons.Outlined.BatteryChargingFull,
-                                            title = stringResource(R.string.settings_scan_charging),
-                                            summary = stringResource(R.string.settings_scan_charging_summary),
-                                            modifier = Modifier.weight(1f),
+                                            icon = Icons.Outlined.Schedule,
+                                            title = stringResource(R.string.settings_indexing_resume),
+                                            summary = stringResource(selectedResume.summaryRes),
                                         )
-                                        Switch(
-                                            checked = scanOnlyCharging,
-                                            onCheckedChange = { viewModel.setScanOnlyWhileCharging(it) },
+                                        SettingDropdown(
+                                            selectedName = selectedResumeName,
+                                            expanded = indexingResumeExpanded,
+                                            onExpandedChange = { indexingResumeExpanded = it },
+                                            items = indexingResumeOptions.map { stringResource(it.nameRes) },
+                                            onItemSelected = { index ->
+                                                val option = indexingResumeOptions[index]
+                                                indexingResumeExpanded = false
+                                                viewModel.setIndexingResumeMode(option.mode)
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    ) {
+                                        SettingCardHeader(
+                                            icon = Icons.Outlined.Schedule,
+                                            title = stringResource(R.string.settings_indexing_schedule),
+                                            summary = stringResource(selectedSchedule.summaryRes),
+                                        )
+                                        SettingDropdown(
+                                            selectedName = selectedScheduleName,
+                                            expanded = indexingScheduleExpanded,
+                                            onExpandedChange = { indexingScheduleExpanded = it },
+                                            items = indexingScheduleOptions.map { stringResource(it.nameRes) },
+                                            onItemSelected = { index ->
+                                                val option = indexingScheduleOptions[index]
+                                                indexingScheduleExpanded = false
+                                                viewModel.setIndexingSchedule(option.schedule)
+                                            },
                                         )
                                     }
                                 }
@@ -472,11 +696,21 @@ fun SettingsScreen(
             ClipModelCard()
 
             LockedProtectionCard()
+
+            // The app is free; this only opens a page in the browser, so the app itself still needs no internet.
+            SettingsGroup(title = stringResource(R.string.settings_group_support)) {
+                SettingActionCard(
+                    icon = Icons.Outlined.FavoriteBorder,
+                    title = stringResource(R.string.settings_support_title),
+                    summary = stringResource(R.string.settings_support_summary),
+                    onClick = { openSupportPage(context) },
+                )
+            }
         }
         }
 
         if (showHideAlbumsDialog) {
-            AlertDialog(
+            ExpressiveAlertDialog(
                 onDismissRequest = { showHideAlbumsDialog = false },
                 title = { Text(stringResource(R.string.settings_hide_albums_dialog_title)) },
                 text = {
@@ -525,7 +759,7 @@ fun SettingsScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showHideAlbumsDialog = false }) {
+                    ExpressiveDialogButton(onClick = { showHideAlbumsDialog = false }) {
                         Text(stringResource(android.R.string.ok))
                     }
                 }
@@ -534,7 +768,12 @@ fun SettingsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A choice among a few options: a tonal pill that shows the current one, and a rounded menu under it with the current
+ * option marked. The pill springs under the finger, its arrow turns as the menu opens, and the menu gives a click as
+ * it opens and a tick as an option is chosen.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingDropdown(
     selectedName: String,
@@ -546,6 +785,7 @@ fun SettingDropdown(
     summary: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     Column(modifier = modifier.fillMaxWidth()) {
         if (title != null) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -554,33 +794,74 @@ fun SettingDropdown(
             Text(text = summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.padding(vertical = 5.dp))
-        ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = onExpandedChange,
-    ) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
-        ) {
-            items.forEachIndexed { index, name ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    onClick = { onItemSelected(index) },
-                )
+        Box {
+            val interaction = remember { MutableInteractionSource() }
+            val arrowTurn by animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                label = "dropdown arrow",
+            )
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onExpandedChange(!expanded)
+                },
+                interactionSource = interaction,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .springyPress(interaction),
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 24.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selectedName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.graphicsLayer { rotationZ = arrowTurn },
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { onExpandedChange(false) },
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.widthIn(min = 240.dp),
+            ) {
+                items.forEachIndexed { index, name ->
+                    val selected = name == selectedName
+                    DropdownMenuItem(
+                        text = { Text(name, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onItemSelected(index)
+                        },
+                        trailingIcon = if (selected) {
+                            { Icon(imageVector = Icons.Filled.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier),
+                    )
+                }
             }
         }
     }
-}
 }
 
 @Composable
@@ -615,6 +896,7 @@ fun SettingCardHeader(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.padding(vertical = 3.dp))
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodyMedium,
@@ -632,16 +914,26 @@ fun SettingSwitchCard(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    // A switch gives a tap that says on or off, whether it is pressed or the whole row is.
+    val toggle: (Boolean) -> Unit = { on ->
+        onCheckedChange(on)
+        haptic.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+    }
+    val interaction = remember { MutableInteractionSource() }
     Surface(
+        onClick = { toggle(!checked) },
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .springyPress(interaction),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -652,8 +944,20 @@ fun SettingSwitchCard(
                 summary = summary,
                 modifier = Modifier.weight(1f),
             )
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(checked = checked, onCheckedChange = toggle)
         }
+    }
+}
+
+/** Where people can show some love for the app (a Selar page, in naira). */
+private const val SUPPORT_URL = "https://selar.com/showlove/femi396w1wue"
+
+/** Opens the support page in the browser; does nothing when the phone has no browser. */
+private fun openSupportPage(context: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL)).apply { addCategory(Intent.CATEGORY_BROWSABLE) }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
     }
 }
 
@@ -664,16 +968,24 @@ fun SettingActionCard(
     summary: String,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .springyPress(interaction),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -685,5 +997,75 @@ fun SettingActionCard(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+@Composable
+private fun IndexingStatusPill(
+    liveState: IndexingLiveState,
+    text: String,
+) {
+    val (containerColor, contentColor, icon) = when (liveState) {
+        IndexingLiveState.IndexingNow -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Outlined.Sync,
+        )
+        IndexingLiveState.Active -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            Icons.Outlined.CheckCircle,
+        )
+        IndexingLiveState.PausedUntilManual, IndexingLiveState.PausedUntilTime -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.PauseCircle,
+        )
+        IndexingLiveState.WaitingForCharger -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.BatteryChargingFull,
+        )
+        IndexingLiveState.WaitingForNight, IndexingLiveState.WaitingForNightAndCharger -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Outlined.Schedule,
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor,
+            )
+        }
+    }
+}
+
+private fun formatResumeTime(context: Context, resumeAtMillis: Long, nowMillis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val targetDate = Instant.ofEpochMilli(resumeAtMillis).atZone(zone).toLocalDate()
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val timeText = DateFormat.getTimeFormat(context).format(Date(resumeAtMillis))
+    return when (targetDate) {
+        today -> context.getString(R.string.settings_indexing_time_today, timeText)
+        today.plusDays(1) -> context.getString(R.string.settings_indexing_time_tomorrow, timeText)
+        else -> "${DateFormat.getMediumDateFormat(context).format(Date(resumeAtMillis))}, $timeText"
     }
 }

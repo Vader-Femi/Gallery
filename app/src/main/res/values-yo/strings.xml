@@ -237,6 +237,10 @@
 
     <string name="editor_close">Pa olùṣàtúnṣe</string>
     <string name="editor_reset">Tún bẹ̀rẹ̀</string>
+    <string name="editor_redo">Tún ṣe</string>
+    <string name="editor_fit">Bá ojú-iboju mu</string>
+    <string name="editor_revert_title">Pada si atilẹba?</string>
+    <string name="editor_revert_body">Fọto naa yoo pada si bi o ṣe wa ṣaaju ki a to ṣatunkọ rẹ nibi. Awọn atunṣe ti o ko ti fi pamọ yoo parẹ.</string>
     <string name="editor_save">Pamọ́ ẹ̀dà rẹ̀</string>
     <string name="editor_load_failed">kò lè ṣí fọ́tò yìí</string>
     <string name="editor_tool_crop">Gige</string>
@@ -306,6 +310,18 @@
     <string name="details_camera">Kámẹ́rà</string>
     <string name="details_settings">Ètò</string>
     <string name="details_location">Ibi</string>
+    <string name="details_items">Àwọn ohun</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Àwọn fódà</string>
+    <string name="details_more_folders">+%d síi</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">fọ́tò %d</item>
+        <item quantity="other">fọ́tò %d</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">fídíò %d</item>
+        <item quantity="other">fídíò %d</item>
+    </plurals>
 
     <string name="permission_title">Gbà láyè láti wọ àwọn fọ́tò àti fídíò rẹ</string>
     <string name="permission_body">Gallery nílò àṣẹ láti ka àwọn fọ́tò àti fídíò lórí ẹ̀rọ rẹ kí ó lè fi hàn wọ́n. Kò sí ohun tó ń kúrò lórí fóònù rẹ.</string>
@@ -364,10 +380,34 @@
     <string name="settings_autoplay_videos_summary">Gbe fídíò tààrà ní gbogbo ìgbà tí o bá ṣí i</string>
     <string name="settings_mute_videos">Mú ohùn fídíò kúrò ní àtètèkọ́ṣe</string>
     <string name="settings_mute_videos_summary">Bẹ̀rẹ̀ sí gbé fídíò ní aláiṣẹ ohùn</string>
-    <string name="settings_background_scan">Máa ṣe àkọsílẹ̀ lẹ́yìn ẹ̀rọ</string>
-    <string name="settings_background_scan_summary">Máa ṣe àkọsílẹ̀ fọ́tò fún wíwá nígbà tí ó bá jẹ́ dandan</string>
-    <string name="settings_scan_charging">Nígbà tí a bá ń gba agbára nìkan</string>
-    <string name="settings_scan_charging_summary">Ó dúró de ẹ̀rọ agbára kí ó tó ṣe àkọsílẹ̀ lẹ́yìn ẹ̀rọ.</string>
+    <string name="settings_indexing_pause">Dá ìtọ́ka dúró díẹ̀</string>
+    <string name="settings_indexing_pause_summary">Dá ṣíṣàyẹ̀wò fọ́tò tuntun dúró fún ìgbà díẹ̀ láì pàdánù èyí tí a ti ṣe tẹ́lẹ̀</string>
+    <string name="settings_indexing_schedule">Ìgbà láti ṣe ìtọ́ka</string>
+    <string name="settings_indexing_anytime">Nígbàkigbà</string>
+    <string name="settings_indexing_anytime_summary">Ń ṣàyẹ̀wò fọ́tò tuntun nígbà tí o bá ń lo àpù àti lẹ́yìn ẹ̀rọ</string>
+    <string name="settings_indexing_charging">Nígbà tí ó bá ń gba agbára</string>
+    <string name="settings_indexing_charging_summary">Ó dúró de ẹ̀rọ agbára kí ó tó ṣàyẹ̀wò fọ́tò tuntun</string>
+    <string name="settings_indexing_night">Lálẹ́</string>
+    <string name="settings_indexing_night_summary">Ń ṣàyẹ̀wò lóru nìkan (10 PM – 6 AM)</string>
+    <string name="settings_indexing_night_charging">Lálẹ́ nígbà tí ó bá ń gba agbára</string>
+    <string name="settings_indexing_night_charging_summary">Ń ṣàyẹ̀wò lóru nìkan (10 PM – 6 AM) nígbà tí ó bá wà lórí agbára</string>
+    <string name="settings_indexing_resume">Tan án padà</string>
+    <string name="settings_indexing_resume_manual">Títí màá fi tan án</string>
+    <string name="settings_indexing_resume_manual_summary">Ó máa wà ní ìdádúró títí o fi tan ìtọ́ka padà fúnra rẹ</string>
+    <string name="settings_indexing_resume_ten_pm">Ní 10:00 PM</string>
+    <string name="settings_indexing_resume_ten_pm_summary">Yóò tan padà fúnra rẹ̀ ní 10:00 PM tó ń bọ̀</string>
+    <string name="settings_indexing_resume_24h">Lẹ́yìn wákàtí 24</string>
+    <string name="settings_indexing_resume_24h_summary">Yóò tan padà fúnra rẹ̀ ní wákàtí 24 lẹ́yìn ìdádúró</string>
+    <string name="settings_indexing_status_paused_manual">Ti dá dúró títí o fi tan án padà</string>
+    <string name="settings_indexing_status_paused_until">Ti dá dúró · Yóò tan padà %1$s</string>
+    <string name="settings_indexing_status_running">Ń ṣe ìtọ́ka báyìí</string>
+    <string name="settings_indexing_status_running_progress">Ń ṣe ìtọ́ka báyìí · %1$d nínú %2$d</string>
+    <string name="settings_indexing_status_active">Ó ń ṣiṣẹ́ · Ń ṣàyẹ̀wò fúnra rẹ̀</string>
+    <string name="settings_indexing_status_waiting_charger">Ń dúró de ẹ̀rọ agbára</string>
+    <string name="settings_indexing_status_waiting_night">Ń dúró de 10:00 PM</string>
+    <string name="settings_indexing_status_waiting_night_charger">Ń dúró de 10:00 PM àti ẹ̀rọ agbára</string>
+    <string name="settings_indexing_time_today">lónìí ní %1$s</string>
+    <string name="settings_indexing_time_tomorrow">lọ́la ní %1$s</string>
     <string name="clip_title">Ṣàpèjúwe fọ́tò</string>
     <string name="clip_summary">Wá fọ́tò nípa ohun tí wọ́n fi hàn, bíi \"ajá létí òkun\".</string>
     <string name="clip_choose_image">Yan àwòṣe àwòrán</string>
@@ -526,4 +566,33 @@
     <string name="settings_private_sharing">Pínpín pẹ̀lú àbò</string>
     <string name="settings_private_sharing_summary">Yọ ibi, àkókò àti àlàyé kámẹ́rà kúrò nínú àwọn fọ́tò kí a tó pín (a máa ń pín fídíò bí ó ṣe wà)</string>
     <string name="private_share_failed">Kò ṣeé yọ àlàyé kúrò nínú fọ́tò kan, nítorí náà a kò pín nǹkan kan.</string>
+    <string name="settings_group_support">Atilẹyin</string>
+    <string name="settings_support_title">Ṣe atilẹyin fun Gallery</string>
+    <string name="settings_support_summary">Gallery jẹ ọfẹ. Ti o ba fẹran rẹ, o le fi ifẹ han. Eyi ṣii oju-iwe kan ninu aṣawakiri rẹ (ohun elo naa funrarẹ ko lo intanẹẹti).</string>
+    <string name="settings_expressive_haptics">Gbigbọn ifọwọkan</string>
+    <string name="settings_expressive_haptics_summary">Awọn gbigbọn kekere nigbati o ba yan, ra tabi yi nkan pada. Pa a lati fi batiri pamọ diẹ.</string>
+
+    <string name="share_large_title">Ṣé o fẹ́ pín nǹkan %1$d?</string>
+    <string name="share_large_message">Pínpín nǹkan tó ju %1$d lọ lẹ́ẹ̀kan ṣoṣo lè mú kí àtòjọ pínpín ètò dúró. O lè dì wọ́n pọ̀ sínú fáìlì ZIP kan tàbí kí o pín wọn ní %1$d lẹ́ẹ̀kan.</string>
+    <string name="share_large_zip">Pín gẹ́gẹ́ bí ZIP</string>
+    <string name="share_large_batches">100 lẹ́ẹ̀kan</string>
+    <string name="share_zip_progress_title">Ń ṣẹ̀dá ZIP</string>
+    <string name="share_preparing_title">Ń múra láti pín</string>
+    <string name="share_batch_progress_title">Ń múra ìpele %1$d nínú %2$d</string>
+    <string name="share_batch_next_title">A ti pín ìpele %1$d nínú %2$d</string>
+    <string name="share_batch_next_message">Ṣé kí a pín nǹkan %1$d tó kàn?</string>
+    <string name="share_batch_next_confirm">Pín èyí tó kàn</string>
+    <string name="share_zip_failed">Kò ṣeé ṣẹ̀dá fáìlì ZIP náà.</string>
+    <string name="progress_count">%1$d nínú %2$d</string>
+    <string name="batch_progress_trash">Ń gbé lọ sí àpò ìdọ̀tí</string>
+    <string name="batch_progress_restore">Ń dá àwọn nǹkan padà</string>
+    <string name="batch_progress_delete_forever">Ń pa rẹ́ títí láé</string>
+    <string name="batch_progress_favorite">Ń ṣe àtúnṣe àwọn àyànfẹ́</string>
+    <string name="batch_progress_lock">Ń gbé lọ sí àpò tí a tì</string>
+    <string name="batch_progress_unlock">Ń dá padà láti àpò tí a tì</string>
+    <string name="batch_progress_delete_locked">Ń pa rẹ́ láti àpò tí a tì</string>
+    <string name="batch_progress_move">Ń gbé àwọn nǹkan</string>
+    <string name="batch_progress_copy">Ń ṣe ẹ̀dà àwọn nǹkan</string>
+    <string name="batch_progress_rename">Ń yí orúkọ álíbọ̀ọ̀mù padà</string>
+    <string name="batch_progress_preparing">Ń múra…</string>
 </resources>

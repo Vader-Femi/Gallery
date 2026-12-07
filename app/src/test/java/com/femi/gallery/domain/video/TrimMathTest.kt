@@ -118,4 +118,12 @@ class TrimMathTest {
         assertEquals("0:07.4", TrimMath.format(7_450, tenths = true))
         assertEquals("0:00", TrimMath.format(-5))
     }
+
+    @Test
+    fun speedsAreWrittenWithoutAPointWhenWhole() {
+        assertEquals("0.5x", TrimMath.speedLabel(0.5f))
+        assertEquals("1x", TrimMath.speedLabel(1f))
+        assertEquals("2x", TrimMath.speedLabel(2f))
+        assertEquals(listOf("0.5x", "1x", "2x"), TrimMath.SupportedSpeeds.map(TrimMath::speedLabel))
+    }
 }

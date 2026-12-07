@@ -91,8 +91,10 @@ class ClipModelViewModel @Inject constructor(
                 )
             }
             if (result == ClipInstallResult.Installed && manager.status.value.isComplete) {
-                clip.startScan()
-                BackgroundScans.update(context) // so that it carries on if the app is closed
+                if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                    clip.startScan()
+                }
+                BackgroundScans.update(context, settingsRepository) // so that it carries on if the app is closed
             }
         }
     }
@@ -114,8 +116,10 @@ class ClipModelViewModel @Inject constructor(
                 )
             }
             if (result == ClipInstallResult.Installed && manager.status.value.isComplete) {
-                clip.startScan()
-                BackgroundScans.update(context)
+                if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                    clip.startScan()
+                }
+                BackgroundScans.update(context, settingsRepository)
             }
         }
     }

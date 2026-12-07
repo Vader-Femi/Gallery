@@ -6,11 +6,24 @@ data class LockedCopy(
     val originalUri: String,
 )
 
-/**
- * Copies are in the Locked folder, and [requests] are the dialogs that delete the originals.
- * Request number `i` covers `lockedIds[i * WriteLimits.BATCH_SIZE until (i + 1) * WriteLimits.BATCH_SIZE]`.
- */
-class PreparedLock(
-    val lockedIds: List<Long>,
-    val requests: List<WriteRequest>,
-)
+object LockedCopies {
+    /**
+     * Returns the ids of [copies] whose original URIs are NOT in [approvedUris] (matched
+     * one-for-one), so only unapproved copies are removed when a lock batch stops partway.
+     */
+    fun orphanedIds(copies: List<LockedCopy>, approvedUris: List<String>): List<Long> {
+        if (copies.isEmpty()) return emptyList()
+        if (approvedUris.isEmpty()) return copies.map { it.lockedId }
+        val remaining = approvedUris.groupingBy { it }.eachCount().toMutableMap()
+        return buildList {
+            for (copy in copies) {
+                val count = remaining[copy.originalUri] ?: 0
+                if (count > 0) {
+                    remaining[copy.originalUri] = count - 1
+                } else {
+                    add(copy.lockedId)
+                }
+            }
+        }
+    }
+}

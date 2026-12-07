@@ -1,5 +1,8 @@
 package com.femi.gallery.presentation.trim
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -10,38 +13,46 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.tooling.preview.Preview
-import com.femi.gallery.ui.theme.GalleryTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
 import com.femi.gallery.domain.video.TrimMath
 import com.femi.gallery.domain.video.TrimRange
+import com.femi.gallery.ui.theme.GalleryTheme
 import kotlin.math.roundToInt
 
 private val HandleWidth = 16.dp
 private val TouchSize = 48.dp
 private val BarHeight = 48.dp
+private val TrackHeight = 32.dp
 private const val StepMs = 1_000L
 
 /**
- * The bar under the video: the whole length of the video, the kept part highlighted, two handles to drag (each with a
- * 48 dp touch area and accessibility actions that move it by one second) and a thin line for the playing position.
+ * The bar under the video: the whole length of the video as a rounded track, the kept part highlighted, two handles to
+ * drag (each with a 48 dp touch area and accessibility actions that move it by one second) and a thin line for the
+ * playing position. The handle under the finger grows a little on a spring, with a tick as it is grabbed (through
+ * the haptics gate).
  */
 @Composable
 fun TrimRangeBar(
@@ -73,24 +84,24 @@ fun TrimRangeBar(
             Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
-                .height(BarHeight - 16.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                .height(TrackHeight)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp)),
         )
         Box(
             Modifier
                 .align(Alignment.CenterStart)
                 .offset { IntOffset((startX + handleHalf).roundToInt(), 0) }
                 .width(with(density) { (endX - startX).coerceAtLeast(0).toDp() })
-                .height(BarHeight - 16.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .height(TrackHeight)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)),
         )
         Box(
             Modifier
                 .align(Alignment.CenterStart)
                 .offset { IntOffset((xFor(positionMs) + handleHalf).roundToInt() - 1, 0) }
-                .width(2.dp)
-                .height(BarHeight)
-                .background(MaterialTheme.colorScheme.onSurface),
+                .width(3.dp)
+                .height(BarHeight - 8.dp)
+                .background(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(2.dp)),
         )
 
         val startLabel = stringResource(R.string.trim_start_handle)
@@ -130,6 +141,14 @@ private fun Handle(
     onStep: (direction: Int) -> Unit,
 ) {
     val drag by rememberUpdatedState(onDrag)
+    val haptic = LocalHapticFeedback.current
+    var dragging by remember { mutableStateOf(false) }
+    // The visible handle grows while it is held; its touch area (and so its position) does not change.
+    val width by animateDpAsState(
+        targetValue = if (dragging) HandleWidth + 6.dp else HandleWidth,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "trim handle width",
+    )
     Box(
         modifier = Modifier
             // A 48 dp wide touch area centred on the 16 dp handle.
@@ -144,7 +163,14 @@ private fun Handle(
                 )
             }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, dragAmount ->
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dragging = true
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false },
+                ) { change, dragAmount ->
                     change.consume()
                     drag(dragAmount)
                 }
@@ -153,10 +179,20 @@ private fun Handle(
     ) {
         Box(
             Modifier
-                .width(HandleWidth)
+                // A spring can overshoot below zero, and a size cannot be negative.
+                .width(width.coerceAtLeast(0.dp))
                 .height(BarHeight)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)),
-        )
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(percent = 50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // The grip: a short line, in the colour that sits on the handle.
+            Box(
+                Modifier
+                    .width(2.dp)
+                    .height(16.dp)
+                    .background(MaterialTheme.colorScheme.onPrimary, RoundedCornerShape(1.dp)),
+            )
+        }
     }
 }
 

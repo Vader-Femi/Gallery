@@ -1,7 +1,6 @@
 package com.femi.gallery.presentation.selection
 
 import android.content.Context
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -10,17 +9,15 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import com.femi.gallery.R
-import com.femi.gallery.presentation.common.shareUris
 import com.femi.gallery.presentation.locked.BiometricAuth
 
 /** Share, favorite and move-to-trash, for photos in the library or a normal album. */
@@ -31,24 +28,23 @@ fun libraryActions(
     controller: MediaSelectionController,
 ): List<SelectionAction> {
     val allFavorite = state.selected.values.let { refs -> refs.isNotEmpty() && refs.all { it.isFavorite } }
-    val latestSelected by rememberUpdatedState(state.selected)
 
     val shareLabel = stringResource(R.string.action_share)
     val favoriteLabel = stringResource(R.string.action_favorite)
     val unfavoriteLabel = stringResource(R.string.action_unfavorite)
     val deleteLabel = stringResource(R.string.action_delete)
+    val infoLabel = stringResource(R.string.viewer_info)
 
-    return remember(allFavorite, context, controller) {
+    return remember(allFavorite, controller) {
         listOf(
-            SelectionAction(Icons.Outlined.Share, shareLabel) {
-                shareUris(context, latestSelected.values.map { Uri.parse(it.uri) })
-            },
+            SelectionAction(Icons.Outlined.Share, shareLabel, controller::shareSelected),
             SelectionAction(
                 icon = if (allFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                 label = if (allFavorite) unfavoriteLabel else favoriteLabel,
                 onClick = controller::toggleFavoriteSelected,
             ),
             SelectionAction(Icons.Outlined.Delete, deleteLabel, controller::trashSelected),
+            SelectionAction(Icons.Outlined.Info, infoLabel, controller::showSelectedDetails),
         )
     }
 }
@@ -88,10 +84,12 @@ fun lockWithScreenLockCheck(context: Context, lock: () -> Unit) {
 fun recycleBinActions(controller: MediaSelectionController): List<SelectionAction> {
     val restoreLabel = stringResource(R.string.action_restore)
     val deleteForeverLabel = stringResource(R.string.action_delete_forever)
+    val infoLabel = stringResource(R.string.viewer_info)
     return remember(controller) {
         listOf(
             SelectionAction(Icons.Outlined.RestoreFromTrash, restoreLabel, controller::restoreSelected),
             SelectionAction(Icons.Outlined.DeleteForever, deleteForeverLabel, controller::deleteForeverSelected),
+            SelectionAction(Icons.Outlined.Info, infoLabel, controller::showSelectedDetails),
         )
     }
 }
@@ -101,10 +99,12 @@ fun recycleBinActions(controller: MediaSelectionController): List<SelectionActio
 fun lockedActions(controller: MediaSelectionController): List<SelectionAction> {
     val unlockLabel = stringResource(R.string.action_unlock)
     val deleteLabel = stringResource(R.string.action_delete)
+    val infoLabel = stringResource(R.string.viewer_info)
     return remember(controller) {
         listOf(
             SelectionAction(Icons.Outlined.LockOpen, unlockLabel, controller::unlockSelected),
             SelectionAction(Icons.Outlined.Delete, deleteLabel, controller::deleteLockedSelected),
+            SelectionAction(Icons.Outlined.Info, infoLabel, controller::showSelectedDetails),
         )
     }
 }

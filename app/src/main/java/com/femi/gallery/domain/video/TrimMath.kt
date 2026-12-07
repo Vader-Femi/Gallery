@@ -61,6 +61,10 @@ object TrimMath {
     /** The speeds supported by the video editor. */
     val SupportedSpeeds = listOf(0.5f, 1f, 2f)
 
+    /** A speed as it is written on its button: "0.5x", "1x", "2x". */
+    fun speedLabel(speed: Float): String =
+        if (speed == speed.toLong().toFloat()) "${speed.toLong()}x" else "${speed}x"
+
     /** How much of the start of the clip is added by moving it back to a key frame. */
     fun extraAtStart(range: TrimRange, keyFramesMs: LongArray): Long =
         range.startMs - keyFrameAtOrBefore(range.startMs, keyFramesMs).coerceAtMost(range.startMs)

@@ -43,6 +43,7 @@ def main():
         "mipmap": names_in_dirs(res, "mipmap"),
         "layout": names_in_dirs(res, "layout"),
         "raw": names_in_dirs(res, "raw"),
+        "font": names_in_dirs(res, "font"),
     }
     lines = ['@file:Suppress("unused")', "package com.femi.gallery", "class MainActivity", "class R {"]
     n = 1

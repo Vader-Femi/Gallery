@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -43,7 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +71,13 @@ import com.femi.gallery.data.db.PersonRow
 import com.femi.gallery.domain.face.FaceScanStatus
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.selection.NameDialog
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.femi.gallery.presentation.common.EmptyIllustration
+import com.femi.gallery.presentation.common.springyPress
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -112,12 +117,13 @@ fun PeopleScreen(
     }
 
     mergeCandidate?.let { (source, target) ->
-        AlertDialog(
+        ExpressiveAlertDialog(
+            icon = Icons.Outlined.Face,
             onDismissRequest = { mergeCandidate = null },
             title = { Text(stringResource(R.string.people_merge_title)) },
             text = { Text(stringResource(R.string.people_merge_message, target.name)) },
             confirmButton = {
-                TextButton(onClick = {
+                ExpressiveDialogButton(onClick = {
                     viewModel.mergePeople(survivorId = target.id, absorbedId = source.id, newName = target.name)
                     mergeCandidate = null
                 }) {
@@ -125,7 +131,7 @@ fun PeopleScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mergeCandidate = null }) {
+                ExpressiveDialogButton(onClick = { mergeCandidate = null }) {
                     Text(stringResource(R.string.picker_cancel))
                 }
             },
@@ -263,20 +269,7 @@ fun PeopleScreen(
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier.padding(32.dp),
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(80.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Face,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(44.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                            }
+                            EmptyIllustration(Icons.Outlined.Face, size = 112.dp)
                             Spacer(Modifier.height(20.dp))
                             Text(
                                 text = stringResource(R.string.people_empty_title),
@@ -414,8 +407,15 @@ private fun PersonCard(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
 
     Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        interactionSource = interaction,
         shape = RoundedCornerShape(26.dp),
         color = if (person.isNamed) {
             MaterialTheme.colorScheme.surfaceContainer
@@ -433,8 +433,7 @@ private fun PersonCard(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .clickable(onClick = onClick),
+            .springyPress(interaction),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Box(

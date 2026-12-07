@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,7 @@ import com.femi.gallery.presentation.common.LocalSharedTransitionScope
 import com.femi.gallery.presentation.common.LocalViewerShowing
 import com.femi.gallery.presentation.navigation.GalleryRoutes
 import com.femi.gallery.presentation.pictures.TimelineGrid
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
 import com.femi.gallery.presentation.viewer.ViewerHost
@@ -134,6 +136,9 @@ fun PickerScreen(
                             modifier = Modifier.weight(1f),
                             selectionActive = allowMultiple,
                             selectedIds = selectionState.ids,
+                            isSectionSelected = if (allowMultiple) {
+                                { section -> selectionState.isSectionSelected(section, zoom.granularity, items) }
+                            } else null,
                             onMediaView = { mediaIndex, item ->
                                 val query = when (filter) {
                                     PickerFilter.ImagesOnly -> "images"
@@ -146,14 +151,14 @@ fun PickerScreen(
                                 )
                             },
                             onHeaderClick = if (allowMultiple) {
-                                { section -> toggleSectionSelection(section, items, selectionState.ids, viewModel.selection) }
+                                { section -> toggleSectionSelection(section, zoom.granularity, items, viewModel::toggleSection) }
                             } else null,
                             onDragSelectRange = if (allowMultiple) {
                                 { start, end -> selectMediaRange(start, end, items, viewModel.selection) }
                             } else null,
                             viewed = viewerSession.viewedFor("picker"),
                             onViewedConsumed = viewerSession::consumeViewed,
-                            emptyContent = { EmptyState(stringResource(R.string.picker_empty)) },
+                            emptyContent = { EmptyState(stringResource(R.string.picker_empty), icon = Icons.Outlined.PhotoLibrary) },
                         )
                     }
 

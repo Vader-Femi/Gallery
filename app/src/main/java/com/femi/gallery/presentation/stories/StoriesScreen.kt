@@ -48,7 +48,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,6 +58,8 @@ import com.femi.gallery.R
 import com.femi.gallery.domain.model.Story
 import com.femi.gallery.presentation.common.HugeTopAppBar
 import com.femi.gallery.presentation.common.pinchToChangeColumns
+import androidx.compose.material.icons.outlined.AutoStories
+import com.femi.gallery.presentation.common.EmptyState
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -154,14 +155,13 @@ fun StoriesScreen(
                 ) {
                     if (currentStories.isEmpty()) {
                         item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(
+                            EmptyState(
                                 text = stringResource(R.string.stories_empty),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
+                                icon = Icons.Outlined.AutoStories,
+                                fillSpace = false,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 48.dp, horizontal = 16.dp),
+                                    .padding(vertical = 32.dp),
                             )
                         }
                     }

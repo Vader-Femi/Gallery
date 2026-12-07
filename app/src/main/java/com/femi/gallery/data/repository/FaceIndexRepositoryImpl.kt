@@ -70,6 +70,13 @@ class FaceIndexRepositoryImpl @Inject constructor(
         _scan.update { it.copy(status = FaceScanStatus.Idle) }
     }
 
+    /** The media generation and the hidden albums at the end of the last complete scan; -1 when there was none. */
+    @Volatile
+    private var completedGeneration = -1L
+
+    @Volatile
+    private var completedHiddenKey = 0L
+
     override fun startScan() {
         if (!permissions.hasMediaAccess()) return
         if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true) return
@@ -86,6 +93,7 @@ class FaceIndexRepositoryImpl @Inject constructor(
         faceDao.deleteAll()
         personDao.deleteAll()
         scanDao.deleteAll()
+        completedGeneration = -1L
         _scan.value = FaceScanState()
         Log.i(TAG, "Face data erased")
     }
@@ -140,6 +148,11 @@ class FaceIndexRepositoryImpl @Inject constructor(
             synchronized(lock) { job = null }
             return
         }
+        // Nothing new since the last complete scan: no need to list every photo and every saved row again. Hiding or
+        // showing an album does not change the generation but does change which photos are read, so it counts too.
+        val generation = dataSource.generation()
+        val hiddenKey = dataSource.hiddenAlbumsKey()
+        if (generation == completedGeneration && hiddenKey == completedHiddenKey) return
         _scan.update { it.copy(status = FaceScanStatus.Scanning) }
         try {
             val order = dataSource.loadOrder(search = SearchCriteria(mediaType = MediaType.Image))
@@ -201,6 +214,8 @@ class FaceIndexRepositoryImpl @Inject constructor(
                 scannedCount += results.size
                 _scan.update { it.copy(scanned = scannedCount, total = total) }
             }
+            completedGeneration = generation
+            completedHiddenKey = hiddenKey
         } catch (e: CancellationException) {
             Log.d(TAG, "Face scan cancelled")
             throw e

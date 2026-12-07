@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -84,6 +86,9 @@ class ViewerSession(internal val navController: NavHostController) {
     /** The screen that opened the viewer; only that grid follows along. */
     private var origin: String? = null
 
+    /** The editor (or the trim screen) is opening under the viewer, which fades away once it has its picture on screen. */
+    private var handingOverToEditor = false
+
     /** The route of the screen that opened the viewer (e.g. GalleryRoutes.MAP). */
     var originRoute by mutableStateOf<String?>(null)
         private set
@@ -96,7 +101,26 @@ class ViewerSession(internal val navController: NavHostController) {
         viewed = null
         drag.reset()
         PhotoClose.hint = null
+        handingOverToEditor = false
         navController.navigate(route)
+    }
+
+    /**
+     * Edit was tapped. The viewer stays up while the editor opens under it, instead of flying the photo into its grid
+     * cell and leaving the editor to appear from nothing. The editor calls [finishHandOverToEditor] once its photo is
+     * on screen, and the viewer fades into it: the photo stays where it is, the bars change.
+     */
+    fun beginHandOverToEditor() {
+        handingOverToEditor = true
+    }
+
+    /** The editor has its photo: the viewer fades away. Does nothing if no hand-over is going on. */
+    fun finishHandOverToEditor() {
+        if (!handingOverToEditor) return
+        handingOverToEditor = false
+        PhotoClose.hint = null
+        // Not close(): that flies the photo into its cell. The viewer's own pop is a plain fade.
+        if (navController.currentDestination?.route == GalleryRoutes.VIEWER) navController.popBackStack()
     }
 
     fun close() {
@@ -159,11 +183,14 @@ fun ViewerHost(
     val showing = viewerEntry?.destination?.route == GalleryRoutes.VIEWER
 
     // The photo flies into its grid cell, and only then is the viewer removed.
+    val haptic = LocalHapticFeedback.current
     val closeRequest = session.closeRequest
     LaunchedEffect(closeRequest) {
         val request = closeRequest ?: return@LaunchedEffect
         try {
             session.drag.flyTo(request.cell, request.mediaWidth, request.mediaHeight, request.durationMillis, request.startsMoving)
+            // The photo has landed in its cell.
+            haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
         } finally {
             withContext(NonCancellable) {
                 session.closeRequest = null

@@ -107,6 +107,7 @@ fun TimelineGrid(
     topInset: Dp = 0.dp,
     selectionActive: Boolean = false,
     selectedIds: Set<Long> = emptySet(),
+    isSectionSelected: ((section: TimelineSection) -> Boolean)? = null,
     /**
      * Called when the view affordance on a media cell is clicked while selection is active.
      */
@@ -131,6 +132,24 @@ fun TimelineGrid(
     val labeler = rememberDayLabeler()
     val gridState = rememberLazyGridState()
     val haptic = LocalHapticFeedback.current
+
+    // A tick as photos join or leave the selection: by a tap, by dragging over them, by a whole day. Only a change is
+    // felt, not a grid that appears with a selection already made. The light ticks are spaced by the haptic gate, so a
+    // quick drag over many photos is a run of ticks, not a buzz.
+    var selectedCountBefore by remember { mutableIntStateOf(selectedIds.size) }
+    LaunchedEffect(selectedIds.size) {
+        val now = selectedIds.size
+        val before = selectedCountBefore
+        selectedCountBefore = now
+        when {
+            now == before -> Unit
+            now == 0 -> haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
+            now > before -> haptic.performHapticFeedback(
+                if (now - before > 1) HapticFeedbackType.ContextClick else HapticFeedbackType.SegmentTick,
+            )
+            else -> haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+    }
 
     var anchorMediaIndex by remember { mutableIntStateOf(-1) }
 
@@ -284,10 +303,11 @@ fun TimelineGrid(
                     if (layout.isHeader(gridIndex)) {
                         val section = layout.sections[layout.sectionIndexAt(gridIndex)]
                         val allSectionSelected = if (selectionActive && section.count > 0) {
-                            (section.startIndex until section.startIndex + section.count).all { idx ->
-                                val id = items.peekOrNull(idx)?.id
-                                id != null && id in selectedIds
-                            }
+                            isSectionSelected?.invoke(section)
+                                ?: (section.startIndex until section.startIndex + section.count).all { idx ->
+                                    val id = items.peekOrNull(idx)?.id
+                                    id != null && id in selectedIds
+                                }
                         } else false
                         DayHeader(
                             text = labeler.headerLabel(section.epochDay, zoom.granularity),

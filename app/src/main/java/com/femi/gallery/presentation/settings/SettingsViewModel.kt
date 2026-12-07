@@ -5,10 +5,14 @@ import android.os.Environment
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.femi.gallery.data.work.BackgroundScanRunner
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.domain.model.Album
 import com.femi.gallery.domain.repository.SettingsRepository
+import com.femi.gallery.domain.scan.IndexingPolicy
+import com.femi.gallery.domain.scan.IndexingResumeMode
+import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.domain.usecase.ObserveAlbumsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -20,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -29,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     observeAlbums: ObserveAlbumsUseCase,
     private val settingsRepository: SettingsRepository,
     private val faces: com.femi.gallery.domain.repository.FaceIndexRepository,
+    private val backgroundScanRunner: BackgroundScanRunner,
 ) : ViewModel() {
 
     val themeMode: StateFlow<Int> = settingsRepository.themeMode
@@ -46,20 +52,39 @@ class SettingsViewModel @Inject constructor(
     val privateSharing: StateFlow<Boolean> = settingsRepository.privateSharing
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val backgroundScan: StateFlow<Boolean> = settingsRepository.backgroundScan
+    val expressiveHaptics: StateFlow<Boolean> = settingsRepository.expressiveHaptics
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    val scanOnlyWhileCharging: StateFlow<Boolean> = settingsRepository.scanOnlyWhileCharging
+    val indexingPaused: StateFlow<Boolean> = settingsRepository.indexingPaused
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val indexingSchedule: StateFlow<IndexingSchedule> = settingsRepository.indexingSchedule
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IndexingPolicy.DEFAULT_SCHEDULE)
+
+    val indexingResumeMode: StateFlow<IndexingResumeMode> = settingsRepository.indexingResumeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IndexingPolicy.DEFAULT_RESUME_MODE)
+
+    val indexingResumeAtMillis: StateFlow<Long?> = settingsRepository.indexingResumeAtMillis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val liveScanProgress: StateFlow<BackgroundScanRunner.LiveScanProgress> = backgroundScanRunner.liveProgress
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackgroundScanRunner.LiveScanProgress())
 
     val faceRecognition: StateFlow<Boolean> = settingsRepository.faceRecognition
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    /** Turning it off also erases everything learned about faces; turning it on starts looking again. */
+    /** Turning it off also erases everything learned about faces; turning it on starts looking again if indexing allows it. */
     fun setFaceRecognition(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setFaceRecognition(enabled)
-            if (enabled) faces.startScan() else faces.eraseAll()
+            if (enabled) {
+                if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                    faces.startScan()
+                }
+                BackgroundScans.update(context, settingsRepository)
+            } else {
+                faces.eraseAll()
+            }
         }
     }
 
@@ -110,17 +135,57 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setBackgroundScan(enabled: Boolean) {
+    fun setExpressiveHaptics(enabled: Boolean) {
         viewModelScope.launch {
-            settingsRepository.setBackgroundScan(enabled)
-            BackgroundScans.update(context, settingsChanged = true)
+            settingsRepository.setExpressiveHaptics(enabled)
         }
     }
 
-    fun setScanOnlyWhileCharging(enabled: Boolean) {
+    fun setIndexingPaused(paused: Boolean) {
         viewModelScope.launch {
-            settingsRepository.setScanOnlyWhileCharging(enabled)
-            BackgroundScans.update(context, settingsChanged = true)
+            settingsRepository.setIndexingPaused(paused)
+            BackgroundScans.update(context, settingsRepository, settingsChanged = true)
+            if (paused) {
+                backgroundScanRunner.stopAll()
+            } else if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                withContext(Dispatchers.Default) {
+                    backgroundScanRunner.startAll()
+                }
+            }
+        }
+    }
+
+    fun setIndexingSchedule(schedule: IndexingSchedule) {
+        viewModelScope.launch {
+            settingsRepository.setIndexingSchedule(schedule)
+            BackgroundScans.update(context, settingsRepository, settingsChanged = true)
+            if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                withContext(Dispatchers.Default) {
+                    backgroundScanRunner.startAll()
+                }
+            } else {
+                backgroundScanRunner.stopAll()
+            }
+        }
+    }
+
+    fun setIndexingResumeMode(mode: IndexingResumeMode) {
+        viewModelScope.launch {
+            settingsRepository.setIndexingResumeMode(mode)
+            BackgroundScans.update(context, settingsRepository, settingsChanged = true)
+        }
+    }
+
+    fun checkIndexingAutoResume() {
+        viewModelScope.launch {
+            if (settingsRepository.resumeIndexingIfExpired()) {
+                BackgroundScans.update(context, settingsRepository, settingsChanged = true)
+                if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                    withContext(Dispatchers.Default) {
+                        backgroundScanRunner.startAll()
+                    }
+                }
+            }
         }
     }
 

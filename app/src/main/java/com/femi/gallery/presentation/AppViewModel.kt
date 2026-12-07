@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.core.security.LockSession
+import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.usecase.StartClipScanUseCase
 import com.femi.gallery.domain.usecase.StartColorScanUseCase
 import com.femi.gallery.domain.usecase.StartFaceScanUseCase
@@ -25,6 +26,7 @@ import javax.inject.Inject
 class AppViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     val lockSession: LockSession,
+    private val settingsRepository: SettingsRepository,
     private val startLocationScan: StartLocationScanUseCase,
     private val startTextScan: StartTextScanUseCase,
     private val startColorScan: StartColorScanUseCase,
@@ -41,7 +43,8 @@ class AppViewModel @Inject constructor(
     private var lastScanStartTime = -MIN_SCAN_INTERVAL_MS
 
     /**
-     * Starts the background scans of new photos after an initial grace period off the main thread.
+     * Starts the background scans of new photos after an initial grace period off the main thread,
+     * unless indexing is paused or its schedule conditions (charging / night window) are not met.
      * Deferring off the immediate foreground transition allows the UI to compose,
      * load initial thumbnails, and handle initial interactions smoothly without CPU contention.
      *
@@ -49,6 +52,12 @@ class AppViewModel @Inject constructor(
      * queued for when the interval is over, so photos taken just after a run are still picked up.
      */
     fun scanLocations() {
+        if (settingsRepository.getIndexingPausedSync()) {
+            scanJob?.cancel()
+            scanQueued = false
+            BackgroundScans.update(context, settingsRepository)
+            return
+        }
         if (scanQueued) return // a run is already waiting and will see everything that is new by then
         scanQueued = true
         val wait = (lastScanStartTime + MIN_SCAN_INTERVAL_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
@@ -56,13 +65,15 @@ class AppViewModel @Inject constructor(
             delay(maxOf(STARTUP_DELAY_MS, wait))
             lastScanStartTime = SystemClock.elapsedRealtime()
             scanQueued = false
-            startLocationScan()
-            startTextScan()
-            startColorScan()
-            startLabelScan()
-            startClipScan()
-            startFaceScan()
-            BackgroundScans.update(context)
+            BackgroundScans.update(context, settingsRepository)
+            if (BackgroundScans.canRunAutomaticallyNow(context, settingsRepository)) {
+                startLocationScan()
+                startTextScan()
+                startColorScan()
+                startLabelScan()
+                startClipScan()
+                startFaceScan()
+            }
         }
     }
 

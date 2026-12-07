@@ -237,6 +237,10 @@
 
     <string name="editor_close">Close editor</string>
     <string name="editor_reset">Reset</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_fit">Fit am for screen</string>
+    <string name="editor_revert_title">Go back to di original?</string>
+    <string name="editor_revert_body">Di photo go return how e dey before dem first edit am for here. Any edit wey you neva save go commot.</string>
     <string name="editor_save">Save copy</string>
     <string name="editor_load_failed">Picture no fit open for editing</string>
     <string name="editor_tool_crop">Crop</string>
@@ -306,6 +310,18 @@
     <string name="details_camera">Camera</string>
     <string name="details_settings">Settings</string>
     <string name="details_location">Location</string>
+    <string name="details_items">Items</string>
+    <string name="details_items_mixed">%1$d (%2$s, %3$s)</string>
+    <string name="details_folders">Folder dem</string>
+    <string name="details_more_folders">+%d more</string>
+    <plurals name="details_photos_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="details_videos_count">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
 
     <string name="permission_title">Allow access to your photo and video dem</string>
     <string name="permission_body">Gallery need permission to read photo and video dem from your device. Nothing dey leave your phone.</string>
@@ -364,10 +380,34 @@
     <string name="settings_autoplay_videos_summary">Play video dem automatically when you open dem</string>
     <string name="settings_mute_videos">Mute video dem by default</string>
     <string name="settings_mute_videos_summary">Start video playback without sound</string>
-    <string name="settings_background_scan">Keep indexing in de background</string>
-    <string name="settings_background_scan_summary">Keep indexing photos for search when necessary</string>
-    <string name="settings_scan_charging">Only when phone dey charge</string>
-    <string name="settings_scan_charging_summary">Wait for charger before indexing for background.</string>
+    <string name="settings_indexing_pause">Pause indexing</string>
+    <string name="settings_indexing_pause_summary">Stop to scan new photos for now without losing wetin don already index</string>
+    <string name="settings_indexing_schedule">When to index</string>
+    <string name="settings_indexing_anytime">Anytime</string>
+    <string name="settings_indexing_anytime_summary">E dey scan new photos as you dey use di app and for background</string>
+    <string name="settings_indexing_charging">When phone dey charge</string>
+    <string name="settings_indexing_charging_summary">E go wait for charger before e scan new photos</string>
+    <string name="settings_indexing_night">For night</string>
+    <string name="settings_indexing_night_summary">E go scan only for night (10 PM – 6 AM)</string>
+    <string name="settings_indexing_night_charging">For night when phone dey charge</string>
+    <string name="settings_indexing_night_charging_summary">E go scan only for night (10 PM – 6 AM) when charger dey inside</string>
+    <string name="settings_indexing_resume">Turn am back on</string>
+    <string name="settings_indexing_resume_manual">Until I turn am on</string>
+    <string name="settings_indexing_resume_manual_summary">E go stay paused until you turn indexing back on by yourself</string>
+    <string name="settings_indexing_resume_ten_pm">At 10:00 PM</string>
+    <string name="settings_indexing_resume_ten_pm_summary">E go turn back on by itself for next 10:00 PM</string>
+    <string name="settings_indexing_resume_24h">After 24 hours</string>
+    <string name="settings_indexing_resume_24h_summary">E go turn back on by itself 24 hours after you pause am</string>
+    <string name="settings_indexing_status_paused_manual">E don pause until you turn am back on</string>
+    <string name="settings_indexing_status_paused_until">E don pause · Go turn back on %1$s</string>
+    <string name="settings_indexing_status_running">Dey index now</string>
+    <string name="settings_indexing_status_running_progress">Dey index now · %1$d of %2$d</string>
+    <string name="settings_indexing_status_active">Dey active · E dey scan automatically</string>
+    <string name="settings_indexing_status_waiting_charger">Dey wait for charger</string>
+    <string name="settings_indexing_status_waiting_night">Dey wait for 10:00 PM</string>
+    <string name="settings_indexing_status_waiting_night_charger">Dey wait for 10:00 PM and charger</string>
+    <string name="settings_indexing_time_today">today for %1$s</string>
+    <string name="settings_indexing_time_tomorrow">tomorrow for %1$s</string>
     <string name="clip_title">Describe picture</string>
     <string name="clip_summary">Find picture dem by wetin dem show, like "dog for beach".</string>
     <string name="clip_choose_image">Choose image model</string>
@@ -526,4 +566,33 @@
     <string name="settings_private_sharing">Private sharing</string>
     <string name="settings_private_sharing_summary">Remove di place, time and camera details from photos before you share (videos go as dem be)</string>
     <string name="private_share_failed">E no fit remove di details from one photo, so nothing go share.</string>
+    <string name="settings_group_support">Support</string>
+    <string name="settings_support_title">Support Gallery</string>
+    <string name="settings_support_summary">Gallery na free. If you like am, you fit show love. This one go open one page for your browser (the app itself no dey use internet).</string>
+    <string name="settings_expressive_haptics">Touch vibration</string>
+    <string name="settings_expressive_haptics_summary">Small tap and vibration when you dey select, swipe or switch things. Off am to save small battery.</string>
+
+    <string name="share_large_title">Share %1$d items?</string>
+    <string name="share_large_message">If you share pass %1$d items at once, e fit hang di phone share menu. You fit pack dem inside one ZIP file or share dem %1$d at a time.</string>
+    <string name="share_large_zip">Share as ZIP</string>
+    <string name="share_large_batches">100 at a time</string>
+    <string name="share_zip_progress_title">Dey create ZIP</string>
+    <string name="share_preparing_title">Dey prepare to share</string>
+    <string name="share_batch_progress_title">Dey prepare batch %1$d of %2$d</string>
+    <string name="share_batch_next_title">Batch %1$d of %2$d don share</string>
+    <string name="share_batch_next_message">Share di next %1$d items?</string>
+    <string name="share_batch_next_confirm">Share next</string>
+    <string name="share_zip_failed">E no fit create di ZIP file.</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <string name="batch_progress_trash">Dey move go trash</string>
+    <string name="batch_progress_restore">Dey bring items back</string>
+    <string name="batch_progress_delete_forever">Dey delete forever</string>
+    <string name="batch_progress_favorite">Dey update favorites</string>
+    <string name="batch_progress_lock">Dey move go Locked folder</string>
+    <string name="batch_progress_unlock">Dey bring out from Locked folder</string>
+    <string name="batch_progress_delete_locked">Dey delete from Locked folder</string>
+    <string name="batch_progress_move">Dey move items</string>
+    <string name="batch_progress_copy">Dey copy items</string>
+    <string name="batch_progress_rename">Dey rename album</string>
+    <string name="batch_progress_preparing">Dey prepare…</string>
 </resources>

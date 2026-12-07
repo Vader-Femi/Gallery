@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.femi.gallery.core.perf.FrameMonitor
 import com.femi.gallery.presentation.GalleryApp
+import com.femi.gallery.presentation.common.ProvideExpressiveHaptics
 import com.femi.gallery.presentation.launch.LaunchRequest
 import com.femi.gallery.ui.theme.GalleryTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -56,11 +57,14 @@ class MainActivity : AppCompatActivity() {
         }
         setContent {
             GalleryTheme {
-                GalleryApp(
-                    launch = currentLaunchRequest,
-                    onPick = ::finishWithPicked,
-                    onFinish = ::finish,
-                )
+                // Every haptic in the app follows the "Expressive haptics" setting.
+                ProvideExpressiveHaptics {
+                    GalleryApp(
+                        launch = currentLaunchRequest,
+                        onPick = ::finishWithPicked,
+                        onFinish = ::finish,
+                    )
+                }
             }
         }
     }

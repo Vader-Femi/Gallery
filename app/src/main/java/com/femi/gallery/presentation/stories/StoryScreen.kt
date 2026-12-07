@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +24,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,10 +56,15 @@ import com.femi.gallery.presentation.pictures.TimelineGrid
 import com.femi.gallery.presentation.selection.SelectionBottomBar
 import com.femi.gallery.presentation.selection.SelectionHost
 import com.femi.gallery.presentation.selection.SelectionTopBar
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
+import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.AutoStories
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -214,16 +217,17 @@ fun StoryScreen(
                             .weight(1f),
                         selectionActive = selectionState.active,
                         selectedIds = selectionState.ids,
+                        isSectionSelected = { section -> selectionState.isSectionSelected(section, zoom.granularity, items) },
                         onMediaView = { mediaIndex, item -> onMediaClick(mediaIndex, item.id, viewModel.query) },
                         onHeaderClick = { section ->
-                            toggleSectionSelection(section, items, selectionState.ids, viewModel.selection)
+                            toggleSectionSelection(section, zoom.granularity, items, viewModel.selection)
                         },
                         onDragSelectRange = { start, end ->
                             selectMediaRange(start, end, items, viewModel.selection, dragBaseSelection)
                         },
                         viewed = viewed,
                         onViewedConsumed = onViewedConsumed,
-                        emptyContent = { EmptyState(stringResource(R.string.story_empty)) },
+                        emptyContent = { EmptyState(stringResource(R.string.story_empty), icon = Icons.Outlined.AutoStories) },
                     )
                 }
             }
@@ -292,7 +296,8 @@ private fun RenameStoryDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
+    ExpressiveAlertDialog(
+        icon = Icons.Outlined.Edit,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.story_rename_title)) },
         text = {
@@ -305,14 +310,14 @@ private fun RenameStoryDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.rename_album_confirm)) }
+            ExpressiveDialogButton(onClick = { onSave(text) }) { Text(stringResource(R.string.rename_album_confirm)) }
         },
         dismissButton = {
             Row {
                 if (hasCustomTitle) {
-                    TextButton(onClick = onReset) { Text(stringResource(R.string.story_use_dates)) }
+                    ExpressiveDialogButton(onClick = onReset) { Text(stringResource(R.string.story_use_dates)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.picker_cancel)) }
+                ExpressiveDialogButton(onClick = onDismiss) { Text(stringResource(R.string.picker_cancel)) }
             }
         },
     )

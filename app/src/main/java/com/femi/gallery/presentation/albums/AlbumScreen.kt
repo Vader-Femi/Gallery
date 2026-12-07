@@ -49,12 +49,17 @@ import com.femi.gallery.presentation.pictures.TimelineGrid
 import com.femi.gallery.presentation.selection.SelectionBottomBar
 import com.femi.gallery.presentation.selection.SelectionHost
 import com.femi.gallery.presentation.selection.SelectionTopBar
+import com.femi.gallery.presentation.selection.isSectionSelected
 import com.femi.gallery.presentation.selection.selectMediaRange
 import com.femi.gallery.presentation.selection.toggleSectionSelection
 import com.femi.gallery.presentation.selection.libraryActions
 import com.femi.gallery.presentation.selection.libraryMoreActions
 import com.femi.gallery.presentation.selection.lockedActions
 import com.femi.gallery.presentation.selection.recycleBinActions
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoAlbum
 
 @Composable
 fun AlbumScreen(
@@ -96,6 +101,7 @@ private fun AlbumContent(
     val zoom by viewModel.timeline.zoom.collectAsStateWithLifecycle()
     val title by viewModel.title.collectAsStateWithLifecycle()
     val selectionState by viewModel.selection.state.collectAsStateWithLifecycle()
+    val isWriteBusy by viewModel.selection.isBusy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var dragBaseSelection by remember { mutableStateOf<Map<Long, MediaRef>>(emptyMap()) }
@@ -134,7 +140,10 @@ private fun AlbumContent(
                                 }
                             }
                             if (viewModel.isRecycleBin && items.itemCount > 0) {
-                                TextButton(onClick = viewModel.selection::emptyBin) {
+                                TextButton(
+                                    onClick = viewModel.selection::emptyBin,
+                                    enabled = !isWriteBusy,
+                                ) {
                                     Text(stringResource(R.string.action_empty_bin))
                                 }
                             }
@@ -157,6 +166,12 @@ private fun AlbumContent(
                 viewModel.isFavorites -> stringResource(R.string.favorites_empty)
                 viewModel.isLocked -> stringResource(R.string.locked_empty)
                 else -> stringResource(R.string.album_empty)
+            }
+            val emptyIcon = when {
+                viewModel.isRecycleBin -> Icons.Outlined.Delete
+                viewModel.isFavorites -> Icons.Outlined.FavoriteBorder
+                viewModel.isLocked -> Icons.Outlined.Lock
+                else -> Icons.Outlined.PhotoAlbum
             }
             Column(
                 modifier = Modifier
@@ -212,16 +227,17 @@ private fun AlbumContent(
                         .weight(1f),
                     selectionActive = selectionState.active,
                     selectedIds = selectionState.ids,
+                    isSectionSelected = { section -> selectionState.isSectionSelected(section, zoom.granularity, items) },
                     onMediaView = { mediaIndex, item -> onMediaClick(viewModel.bucketId, mediaIndex, item.id) },
                     onHeaderClick = { section ->
-                        toggleSectionSelection(section, items, selectionState.ids, viewModel.selection)
+                        toggleSectionSelection(section, zoom.granularity, items, viewModel.selection)
                     },
                     onDragSelectRange = { start, end ->
                         selectMediaRange(start, end, items, viewModel.selection, dragBaseSelection)
                     },
                     viewed = viewed,
                     onViewedConsumed = onViewedConsumed,
-                    emptyContent = { EmptyState(emptyText) },
+                    emptyContent = { EmptyState(emptyText, icon = emptyIcon) },
                 )
             }
         }
