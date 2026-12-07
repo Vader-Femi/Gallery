@@ -239,6 +239,8 @@
     <string name="editor_reset">Tún bẹ̀rẹ̀</string>
     <string name="editor_redo">Tún ṣe</string>
     <string name="editor_fit">Bá ojú-iboju mu</string>
+    <string name="editor_revert_title">Pada si atilẹba?</string>
+    <string name="editor_revert_body">Fọto naa yoo pada si bi o ṣe wa ṣaaju ki a to ṣatunkọ rẹ nibi. Awọn atunṣe ti o ko ti fi pamọ yoo parẹ.</string>
     <string name="editor_save">Pamọ́ ẹ̀dà rẹ̀</string>
     <string name="editor_load_failed">kò lè ṣí fọ́tò yìí</string>
     <string name="editor_tool_crop">Gige</string>

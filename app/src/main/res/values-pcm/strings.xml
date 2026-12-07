@@ -239,6 +239,8 @@
     <string name="editor_reset">Reset</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_fit">Fit am for screen</string>
+    <string name="editor_revert_title">Go back to di original?</string>
+    <string name="editor_revert_body">Di photo go return how e dey before dem first edit am for here. Any edit wey you neva save go commot.</string>
     <string name="editor_save">Save copy</string>
     <string name="editor_load_failed">Picture no fit open for editing</string>
     <string name="editor_tool_crop">Crop</string>

@@ -239,6 +239,8 @@
     <string name="editor_reset">Sake saitawa</string>
     <string name="editor_redo">Sake yi</string>
     <string name="editor_fit">Daidaita da allo</string>
+    <string name="editor_revert_title">Komawa ainihin hoton?</string>
+    <string name="editor_revert_body">Hoton zai koma yadda yake kafin a fara gyara shi a nan. Gyare-gyaren da ba ka adana ba za su ɓace.</string>
     <string name="editor_save">Ajiye kwafi</string>
     <string name="editor_load_failed">An kasa buɗe wannan hoton</string>
     <string name="editor_tool_crop">Yanke</string>

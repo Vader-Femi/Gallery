@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.navigation
 
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -120,7 +122,10 @@ fun GalleryNavHost(
             val initialRoute = initialState.destination.route
             val targetRoute = targetState.destination.route
 
-            if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
+            if (targetState.destination.hasRoute<GalleryRoutes.Editor>()) {
+                // The screen under the viewer stays put while the editor opens over it.
+                ExitTransition.None
+            } else if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
                 val initialIdx = topLevelIndex(initialRoute)
                 val targetIdx = topLevelIndex(targetRoute)
                 val slideDirection = if (targetIdx > initialIdx) -1 else 1
@@ -141,7 +146,10 @@ fun GalleryNavHost(
             val initialRoute = initialState.destination.route
             val targetRoute = targetState.destination.route
 
-            if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
+            if (initialState.destination.hasRoute<GalleryRoutes.Editor>()) {
+                // Closing the editor: the screen under it simply comes back as the editor fades.
+                fadeIn(tween(EnterFadeMillis))
+            } else if (isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)) {
                 val initialIdx = topLevelIndex(initialRoute)
                 val targetIdx = topLevelIndex(targetRoute)
                 val slideDirection = if (targetIdx > initialIdx) 1 else -1
@@ -363,9 +371,19 @@ fun GalleryNavHost(
                 onClose = { navController.popBackStack() },
             )
         }
-        composable<GalleryRoutes.Editor> {
+        composable<GalleryRoutes.Editor>(
+            // The viewer fades into the editor (see ViewerSession.beginHandOverToEditor): the editor itself only
+            // fades and settles, and closing it fades it back to the grid, instead of sliding in from the side.
+            enterTransition = { fadeIn(tween(EnterFadeMillis)) },
+            exitTransition = { fadeOut(tween(ExitFadeMillis)) },
+            popEnterTransition = { fadeIn(tween(EnterFadeMillis)) },
+            popExitTransition = {
+                fadeOut(tween(EnterSlideMillis)) + scaleOut(tween(EnterSlideMillis), targetScale = 0.96f)
+            },
+        ) {
             EditorScreen(
                 onClose = { navController.popBackStack() },
+                onReady = viewerSession::finishHandOverToEditor,
             )
         }
         composable<GalleryRoutes.Trim> {

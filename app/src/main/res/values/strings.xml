@@ -243,6 +243,8 @@
     <string name="editor_reset">Reset</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_fit">Fit to screen</string>
+    <string name="editor_revert_title">Revert to the original?</string>
+    <string name="editor_revert_body">The photo goes back to how it was before it was first edited here. Edits you have not saved are lost.</string>
     <string name="editor_save">Save</string>
     <string name="editor_save_copy">Save as copy</string>
     <string name="editor_replace_title">Replace the original?</string>

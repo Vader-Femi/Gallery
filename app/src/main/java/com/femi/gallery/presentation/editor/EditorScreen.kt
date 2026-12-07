@@ -7,6 +7,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +17,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Redo
@@ -27,12 +32,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -55,7 +65,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +83,7 @@ import com.femi.gallery.presentation.viewer.ViewerIconButton
 @Composable
 fun EditorScreen(
     onClose: () -> Unit,
+    onReady: () -> Unit = {},
     viewModel: EditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -92,6 +102,10 @@ fun EditorScreen(
                 }
                 EditorEvent.SaveFailed ->
                     Toast.makeText(context, R.string.toast_edit_failed, Toast.LENGTH_LONG).show()
+                EditorEvent.Reverted ->
+                    Toast.makeText(context, R.string.toast_reverted, Toast.LENGTH_SHORT).show()
+                EditorEvent.RevertFailed ->
+                    Toast.makeText(context, R.string.toast_failed, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -130,12 +144,54 @@ fun EditorScreen(
         )
     }
 
+    // Putting the original back throws away the edits that are not saved, so it asks first.
+    var confirmRevert by rememberSaveable { mutableStateOf(false) }
+    if (confirmRevert) {
+        ExpressiveAlertDialog(
+            destructive = true,
+            icon = Icons.Outlined.History,
+            onDismissRequest = { confirmRevert = false },
+            title = { Text(stringResource(R.string.editor_revert_title)) },
+            text = { Text(stringResource(R.string.editor_revert_body)) },
+            confirmButton = {
+                ExpressiveDialogButton(onClick = {
+                    confirmRevert = false
+                    viewModel.revertToOriginal()
+                }) { Text(stringResource(R.string.action_revert_original)) }
+            },
+            dismissButton = {
+                ExpressiveDialogButton(onClick = { confirmRevert = false }) { Text(stringResource(R.string.picker_cancel)) }
+            },
+        )
+    }
+
     val viewport = rememberEditorViewport()
+
+    // The viewer stays up over the editor while it opens and fades away once the photo is on screen (see
+    // ViewerSession.finishHandOverToEditor); the bars come in at the same moment, so the two cross-fade.
+    var barsIn by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loading) {
+        if (!state.loading) {
+            barsIn = true
+            onReady()
+        }
+    }
+    val barsProgress by animateFloatAsState(
+        targetValue = if (barsIn) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "editor bars",
+    )
 
     // Bars on top and at the bottom are tonal and opaque, and own the system-bar insets; the photo gets all the rest.
     Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(modifier = Modifier.fillMaxSize()) {
             EditorTopBar(
+                modifier = Modifier.graphicsLayer {
+                    alpha = barsProgress
+                    translationY = -(1f - barsProgress) * 24.dp.toPx()
+                },
+                canRevert = state.canRevert && !state.saving,
+                onRevert = { confirmRevert = true },
                 canUndo = state.canUndo && !state.saving,
                 canRedo = state.canRedo && !state.saving,
                 canSave = !state.loading && !state.saving && !edit.isUnchanged,
@@ -166,7 +222,14 @@ fun EditorScreen(
                 }
             }
 
-            EditorBottomBar(state = state, viewModel = viewModel)
+            EditorBottomBar(
+                state = state,
+                viewModel = viewModel,
+                modifier = Modifier.graphicsLayer {
+                    alpha = barsProgress
+                    translationY = (1f - barsProgress) * 24.dp.toPx()
+                },
+            )
         }
     }
 
@@ -192,6 +255,8 @@ fun EditorScreen(
 /** Close, Undo, Redo and Save; Reset is in the menu. A tonal opaque bar like the viewer's. */
 @Composable
 private fun EditorTopBar(
+    canRevert: Boolean,
+    onRevert: () -> Unit,
     canUndo: Boolean,
     canRedo: Boolean,
     canSave: Boolean,
@@ -201,10 +266,11 @@ private fun EditorTopBar(
     onRedo: () -> Unit,
     onReset: () -> Unit,
     onSaveReplace: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer) // opaque: the photo never shows through
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -251,6 +317,18 @@ private fun EditorTopBar(
                     },
                     modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)),
                 )
+                // Only where there is an original to go back to, as in the viewer's menu.
+                if (canRevert) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_revert_original)) },
+                        leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onRevert()
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(12.dp)),
+                    )
+                }
             }
         }
         Button(onClick = onSaveReplace, enabled = canSave) { Text(stringResource(R.string.editor_save)) }
@@ -259,13 +337,13 @@ private fun EditorTopBar(
 
 /** The strip of the open tool above the one row of tools; with no tool open there is only the row. */
 @Composable
-private fun EditorBottomBar(state: EditorUiState, viewModel: EditorViewModel) {
+private fun EditorBottomBar(state: EditorUiState, viewModel: EditorViewModel, modifier: Modifier = Modifier) {
     // While the strip folds away the tool is already null, so what it showed is kept until it is gone.
     var lastTool by remember { mutableStateOf(EditorTool.Adjust) }
     SideEffect { state.tool?.let { lastTool = it } }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer) // opaque, like the top bar
             .windowInsetsPadding(WindowInsets.navigationBars),
@@ -342,6 +420,23 @@ private fun EditorCanvas(
                     else -> TouchMode.PhotoOnly
                 }
 
+                // In Crop the photo is inset from the screen's edges, so that a finger on a handle there is not the
+                // Back gesture, and it stays inset when zoomed in (the photo is clipped inside it). The inset eases in
+                // and out as the tool opens and closes.
+                val gestureEdge = WindowInsets.systemGestures.asPaddingValues().let {
+                    maxOf(it.calculateLeftPadding(LayoutDirection.Ltr), it.calculateRightPadding(LayoutDirection.Ltr))
+                }
+                val sideInset by animateDpAsState(
+                    targetValue = if (cropTool) maxOf(gestureEdge, CropMinSideInset) + CropExtraSideInset else 0.dp,
+                    animationSpec = tween(durationMillis = 300),
+                    label = "crop inset",
+                )
+                val endInset by animateDpAsState(
+                    targetValue = if (cropTool) CropEndInset else 0.dp,
+                    animationSpec = tween(durationMillis = 300),
+                    label = "crop inset ends",
+                )
+
                 EditorViewport(
                     viewport = viewport,
                     touchMode = touchMode,
@@ -361,7 +456,7 @@ private fun EditorCanvas(
                         markupItemAt(viewport, chosen, middle)
                     },
                     onHoldOriginal = viewModel::setShowOriginal,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = sideInset, vertical = endInset),
                     photo = {
                         Image(
                             bitmap = imageBitmap,
@@ -397,6 +492,7 @@ private fun EditorCanvas(
                                 viewport = viewport,
                                 crop = state.edit.crop,
                                 onDragCorner = viewModel::dragCropCorner,
+                                onDragEdge = viewModel::dragCropEdge,
                                 onMove = viewModel::moveCrop,
                                 onDragEnd = viewModel::commitChange,
                                 modifier = Modifier.fillMaxSize(),
@@ -424,3 +520,9 @@ private fun markupItemAt(viewport: EditorViewportState, items: List<MarkupItem>,
     val fit = viewport.fitFrame()
     return MarkupMath.itemAt(items, point.x, point.y, fit.width, fit.height) != null
 }
+
+// The inset of the photo while cropping: at least this much beside the Back gesture zone, so that a handle on the
+// photo's edge is easy to reach, and a little above and below it so that the handles are not cut off by the bars.
+private val CropMinSideInset = 16.dp
+private val CropExtraSideInset = 12.dp
+private val CropEndInset = 16.dp

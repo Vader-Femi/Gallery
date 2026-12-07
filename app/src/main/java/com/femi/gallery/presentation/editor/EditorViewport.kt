@@ -127,7 +127,8 @@ fun rememberEditorViewport(): EditorViewportState {
 }
 
 /**
- * The editor's viewport: the photo fills it, and it can be zoomed and moved. [photo] is drawn inside the zoomed layer
+ * The editor's viewport: the photo fills it, and it can be zoomed and moved. Give it padding from the outside to keep
+ * the photo (zoomed in too) away from the screen's edges, as the crop tool does. [photo] is drawn inside the zoomed layer
  * (the picture and the markup, which then stay exactly aligned and scale with it); [overlay] is drawn on top in
  * screen space, so that it keeps a constant size when zoomed (the crop box and its handles).
  *
@@ -160,7 +161,6 @@ fun EditorViewport(
 
     Box(
         modifier = modifier
-            .clipToBounds()
             .onSizeChanged { viewport.setContainer(it.width.toFloat(), it.height.toFloat()) }
             // 1. Pinch and drag. Initial pass: the viewport sees the gesture before the tools do.
             .pointerInput(Unit) {
@@ -228,6 +228,8 @@ fun EditorViewport(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // Only the photo is clipped to the viewport: the overlay (the crop handles) may reach past its edge.
+                .clipToBounds()
                 .graphicsLayer {
                     val t = viewport.transform
                     scaleX = t.scale

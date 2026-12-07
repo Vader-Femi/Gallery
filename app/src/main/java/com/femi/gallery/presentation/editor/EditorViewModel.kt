@@ -1,12 +1,15 @@
 package com.femi.gallery.presentation.editor
 
 import android.graphics.Bitmap
+import android.content.ContentUris
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.femi.gallery.R
 import com.femi.gallery.domain.edit.CropCorner
+import com.femi.gallery.domain.edit.CropEdge
 import com.femi.gallery.domain.edit.CropMath
 import com.femi.gallery.domain.edit.CropRect
 import com.femi.gallery.domain.edit.EditFilter
@@ -21,10 +24,13 @@ import com.femi.gallery.domain.edit.MarkupStroke
 import com.femi.gallery.domain.edit.MarkupText
 import com.femi.gallery.domain.usecase.ApplyEditEffectsUseCase
 import com.femi.gallery.domain.usecase.ApplyEditGeometryUseCase
+import com.femi.gallery.domain.usecase.CanRevertOriginalUseCase
 import com.femi.gallery.domain.usecase.LoadEditPreviewUseCase
 import com.femi.gallery.domain.usecase.ReplaceOriginalUseCase
 import com.femi.gallery.domain.usecase.RequestWriteOriginalUseCase
+import com.femi.gallery.domain.usecase.RevertOriginalUseCase
 import com.femi.gallery.domain.usecase.SaveEditedCopyUseCase
+import com.femi.gallery.presentation.common.GridThumbnails
 import com.femi.gallery.presentation.selection.WriteBatch
 import com.femi.gallery.presentation.selection.WriteKind
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -87,6 +93,8 @@ data class EditorUiState(
     val selectedMarkupId: Long? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    /** The photo was replaced by an edit before, and the original it replaced is still kept. */
+    val canRevert: Boolean = false,
     /** Cropping, turning or straightening would remove the markup: the person is asked first. */
     val confirmClearMarkup: Boolean = false,
 )
@@ -94,6 +102,8 @@ data class EditorUiState(
 sealed interface EditorEvent {
     data object Saved : EditorEvent
     data object SaveFailed : EditorEvent
+    data object Reverted : EditorEvent
+    data object RevertFailed : EditorEvent
 }
 
 @HiltViewModel
@@ -105,6 +115,8 @@ class EditorViewModel @Inject constructor(
     private val saveCopy: SaveEditedCopyUseCase,
     private val replaceOriginal: ReplaceOriginalUseCase,
     private val requestWrite: RequestWriteOriginalUseCase,
+    private val canRevertOriginal: CanRevertOriginalUseCase,
+    private val revertOriginalUseCase: RevertOriginalUseCase,
 ) : ViewModel() {
 
     private val uri: String = checkNotNull(savedStateHandle.get<String>(URI_ARG))
@@ -132,6 +144,14 @@ class EditorViewModel @Inject constructor(
     private var afterClearingMarkup: (() -> Unit)? = null
 
     init {
+        loadPhoto()
+        viewModelScope.launch {
+            val can = runCatching { canRevertOriginal(uri) }.getOrDefault(false)
+            _state.update { it.copy(canRevert = can) }
+        }
+    }
+
+    private fun loadPhoto() {
         viewModelScope.launch {
             val bitmap = loadPreview(uri, PREVIEW_SIZE)
             if (bitmap == null) {
@@ -273,6 +293,16 @@ class EditorViewModel @Inject constructor(
         _state.update {
             val ratio = it.aspect.ratio(oriented.width, oriented.height)
             val crop = CropMath.dragCorner(it.edit.crop, corner, dx, dy, oriented.width, oriented.height, ratio)
+            it.copy(edit = it.edit.copy(crop = crop))
+        }
+    }
+
+    fun dragCropEdge(edge: CropEdge, dx: Float, dy: Float) {
+        val oriented = _state.value.oriented ?: return
+        beginChange()
+        _state.update {
+            val ratio = it.aspect.ratio(oriented.width, oriented.height)
+            val crop = CropMath.dragEdge(it.edit.crop, edge, dx, dy, oriented.width, oriented.height, ratio)
             it.copy(edit = it.edit.copy(crop = crop))
         }
     }
@@ -513,6 +543,61 @@ class EditorViewModel @Inject constructor(
             val saved = replaceOriginal(uri, current.edit)
             _state.update { it.copy(saving = false) }
             _events.send(if (saved) EditorEvent.Saved else EditorEvent.SaveFailed)
+        }
+    }
+
+    // ---- revert to the original ----------------------------------------------------------------
+
+    /**
+     * Puts back the photo that an earlier edit replaced (the same as the viewer's Revert to original), asking for
+     * permission to change the file first. The edits not yet saved are dropped, and the editor starts again on the
+     * restored photo.
+     */
+    fun revertToOriginal() {
+        val current = _state.value
+        if (current.saving || !current.canRevert) return
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            try {
+                val requests = requestWrite(uri)
+                if (requests.isEmpty()) {
+                    performRevert()
+                } else {
+                    _batches.send(
+                        WriteBatch(
+                            kind = WriteKind.Move, // only "this needs permission"; it shows no toast of its own
+                            itemCount = 1,
+                            requests = requests,
+                            onDeclined = { _state.update { it.copy(saving = false) } },
+                            onApproved = { performRevert() },
+                        ),
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false) }
+                _events.send(EditorEvent.RevertFailed)
+            }
+        }
+    }
+
+    private fun performRevert() {
+        viewModelScope.launch {
+            val restored = runCatching { revertOriginalUseCase(uri) }.getOrDefault(false)
+            if (!restored) {
+                _state.update { it.copy(saving = false) }
+                _events.send(EditorEvent.RevertFailed)
+                return@launch
+            }
+            // The grid's thumbnail of this photo is out of date now.
+            runCatching { ContentUris.parseId(Uri.parse(uri)) }.getOrNull()?.let { GridThumbnails.forget(it) }
+            geometryJob?.cancel()
+            effectsJob?.cancel()
+            history.clear()
+            groupBase = null
+            source = null
+            _state.value = EditorUiState()
+            loadPhoto()
+            _events.send(EditorEvent.Reverted)
         }
     }
 

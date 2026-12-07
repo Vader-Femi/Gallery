@@ -239,6 +239,8 @@
     <string name="editor_reset">Tọgharịa</string>
     <string name="editor_redo">Mee ọzọ</string>
     <string name="editor_fit">Kwesị ihuenyo</string>
+    <string name="editor_revert_title">Laghachi n\'ihe mbụ?</string>
+    <string name="editor_revert_body">Foto ahụ ga-alaghachi dị ka ọ dị tupu e dezie ya ebe a. Mgbanwe ndị ị zọpụtabeghị ga-efu.</string>
     <string name="editor_save">Chekwaa otu oyiri</string>
     <string name="editor_load_failed">Enweghị ike imepe foto a</string>
     <string name="editor_tool_crop">Kpụchaa</string>

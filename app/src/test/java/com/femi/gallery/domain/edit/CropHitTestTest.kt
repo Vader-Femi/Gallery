@@ -40,4 +40,31 @@ class CropHitTestTest {
         assertEquals(CropTouch.Corner(CropCorner.TopLeft), CropHitTest.at(103f, 103f, tiny, grab))
         assertEquals(CropTouch.Corner(CropCorner.BottomRight), CropHitTest.at(117f, 117f, tiny, grab))
     }
+
+    @Test
+    fun aTouchNearASideTakesThatSideAlongItsWholeLength() {
+        assertEquals(CropTouch.Edge(CropEdge.Left), CropHitTest.at(110f, 200f, box, grab))
+        assertEquals(CropTouch.Edge(CropEdge.Right), CropHitTest.at(290f, 160f, box, grab))
+        assertEquals(CropTouch.Edge(CropEdge.Top), CropHitTest.at(250f, 95f, box, grab))
+        assertEquals(CropTouch.Edge(CropEdge.Bottom), CropHitTest.at(180f, 320f, box, grab))
+    }
+
+    @Test
+    fun aCornerWinsOverASideNearIt() {
+        assertEquals(CropTouch.Corner(CropCorner.TopLeft), CropHitTest.at(110f, 120f, box, grab))
+        assertEquals(CropTouch.Edge(CropEdge.Left), CropHitTest.at(110f, 140f, box, grab))
+    }
+
+    @Test
+    fun aSideIsNotTakenFromBeyondItsEnds() {
+        // Level with the right side but well above the box: nothing.
+        assertNull(CropHitTest.at(300f, 50f, box, grab))
+    }
+
+    @Test
+    fun aSmallBoxCanStillBeMovedByItsMiddle() {
+        val small = PhotoFrame(100f, 100f, 60f, 60f) // sides reach at most a third: 20 px
+        assertEquals(CropTouch.Move, CropHitTest.at(130f, 130f, small, 40f)) // 30 px from the left: out of its reach
+        assertEquals(CropTouch.Edge(CropEdge.Left), CropHitTest.at(110f, 130f, small, 12f)) // 10 px: within its reach of 12
+    }
 }

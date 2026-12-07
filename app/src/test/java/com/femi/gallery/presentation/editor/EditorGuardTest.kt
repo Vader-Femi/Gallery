@@ -102,4 +102,40 @@ class EditorGuardTest {
             assertTrue("the top bar must have $label", screen.contains("R.string.$label"))
         }
     }
+
+    @Test
+    fun theCropToolInsetsThePhotoFromTheBackGestureZone() {
+        val canvas = screen.substringAfter("private fun EditorCanvas(")
+        assertTrue("the inset follows the system gesture insets", canvas.contains("WindowInsets.systemGestures"))
+        assertTrue("the inset eases in and out", canvas.contains("animateDpAsState("))
+        assertTrue("the viewport is padded by the inset", canvas.contains("padding(horizontal = sideInset"))
+        assertTrue("the crop box has side handles", canvas.contains("onDragEdge = viewModel::dragCropEdge") && cropOverlay.contains("CropTouch.Edge"))
+    }
+
+    @Test
+    fun onlyThePhotoIsClippedToTheViewportSoTheHandlesAreNotCutOff() {
+        val clips = Regex("""\.clipToBounds\(\)""").findAll(viewport).map { it.range.first }.toList()
+        assertEquals("exactly one clip, on the photo layer", 1, clips.size)
+        assertTrue("the clip is on the zoomed photo layer, after the viewport's own modifiers", clips.single() > viewport.indexOf("onSizeChanged {"))
+        assertTrue("the clip sits right before the layer's transform", viewport.substringAfter(".clipToBounds()").trimStart().startsWith(".graphicsLayer"))
+    }
+
+    @Test
+    fun theEditorOffersRevertToOriginalWhereTheViewerDoes() {
+        assertTrue("a Revert item in the menu, only when there is an original", screen.contains("if (canRevert)") && screen.contains("R.string.action_revert_original"))
+        assertTrue("it asks first, as unsaved edits are lost", screen.contains("confirmRevert") && screen.contains("R.string.editor_revert_title"))
+        val viewModel = source("presentation/editor/EditorViewModel.kt")
+        assertTrue("it uses the same use cases as the viewer", viewModel.contains("CanRevertOriginalUseCase") && viewModel.contains("RevertOriginalUseCase"))
+    }
+
+    @Test
+    fun theViewerFadesIntoTheEditorInsteadOfFlyingToTheGrid() {
+        val app = source("presentation/GalleryApp.kt")
+        val onEdit = app.substringAfter("onEdit = { uri ->").substringBefore("},")
+        assertTrue("Edit hands over to the editor", onEdit.contains("beginHandOverToEditor()"))
+        assertFalse("Edit must not fly the photo into its grid cell", onEdit.contains(".close()"))
+        assertTrue("the editor says when its photo is on screen", screen.contains("onReady()"))
+        assertTrue("the nav host connects that to the viewer", source("presentation/navigation/GalleryNavHost.kt").contains("onReady = viewerSession::finishHandOverToEditor"))
+        assertTrue("the grid keeps counting the viewer as showing while the editor is open", app.contains("viewerShowing || editorShowing"))
+    }
 }

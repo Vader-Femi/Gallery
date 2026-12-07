@@ -86,6 +86,9 @@ class ViewerSession(internal val navController: NavHostController) {
     /** The screen that opened the viewer; only that grid follows along. */
     private var origin: String? = null
 
+    /** The editor is opening under the viewer, which fades away once the editor has its photo on screen. */
+    private var handingOverToEditor = false
+
     /** The route of the screen that opened the viewer (e.g. GalleryRoutes.MAP). */
     var originRoute by mutableStateOf<String?>(null)
         private set
@@ -98,7 +101,26 @@ class ViewerSession(internal val navController: NavHostController) {
         viewed = null
         drag.reset()
         PhotoClose.hint = null
+        handingOverToEditor = false
         navController.navigate(route)
+    }
+
+    /**
+     * Edit was tapped. The viewer stays up while the editor opens under it, instead of flying the photo into its grid
+     * cell and leaving the editor to appear from nothing. The editor calls [finishHandOverToEditor] once its photo is
+     * on screen, and the viewer fades into it: the photo stays where it is, the bars change.
+     */
+    fun beginHandOverToEditor() {
+        handingOverToEditor = true
+    }
+
+    /** The editor has its photo: the viewer fades away. Does nothing if no hand-over is going on. */
+    fun finishHandOverToEditor() {
+        if (!handingOverToEditor) return
+        handingOverToEditor = false
+        PhotoClose.hint = null
+        // Not close(): that flies the photo into its cell. The viewer's own pop is a plain fade.
+        if (navController.currentDestination?.route == GalleryRoutes.VIEWER) navController.popBackStack()
     }
 
     fun close() {
