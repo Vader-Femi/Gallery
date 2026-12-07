@@ -195,8 +195,7 @@ fun SearchScreen(
                         EmptyState(
                             text = stringResource(R.string.search_no_results),
                             icon = Icons.Outlined.Search,
-                            fillSpace = false,
-                            modifier = Modifier.align(Alignment.Center),
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
 
