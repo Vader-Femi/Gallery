@@ -4,31 +4,29 @@ import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -65,6 +62,9 @@ import com.femi.gallery.domain.video.TrimMath
 import kotlinx.coroutines.delay
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import com.femi.gallery.presentation.common.ExpressivePillButton
+import com.femi.gallery.presentation.common.ExpressiveToggleGroup
+import com.femi.gallery.presentation.viewer.ViewerIconButton
 import androidx.compose.material.icons.outlined.Info
 
 /**
@@ -75,6 +75,7 @@ import androidx.compose.material.icons.outlined.Info
 @Composable
 fun TrimScreen(
     onClose: () -> Unit,
+    onReady: () -> Unit = {},
     viewModel: TrimViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -91,6 +92,22 @@ fun TrimScreen(
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
 
+    // The viewer stays up over this screen while it opens and fades away once the first frame is on screen (see
+    // ViewerSession.finishHandOverToEditor); the bars come in at the same moment, so the two cross-fade.
+    val currentOnReady by rememberUpdatedState(onReady)
+    var barsIn by remember { mutableStateOf(false) }
+    val barsProgress by animateFloatAsState(
+        targetValue = if (barsIn) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "trim bars",
+    )
+    // A video that never shows a frame must not keep the viewer up for good.
+    LaunchedEffect(Unit) {
+        delay(HandOverTimeoutMs)
+        barsIn = true
+        currentOnReady()
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -101,6 +118,11 @@ fun TrimScreen(
 
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onRenderedFirstFrame() {
+                barsIn = true
+                currentOnReady()
             }
         }
         player.addListener(listener)
@@ -158,45 +180,53 @@ fun TrimScreen(
     BackHandler(enabled = exporting) { viewModel.cancel() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // A tonal opaque bar like the viewer's and the editor's; it owns the status-bar inset.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = barsProgress
+                        translationY = -(1f - barsProgress) * 24.dp.toPx()
+                    }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
-                IconButton(onClick = { if (exporting) viewModel.cancel() else onClose() }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trim_close))
-                }
+                ViewerIconButton(
+                    icon = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.trim_close),
+                    onClick = { if (exporting) viewModel.cancel() else onClose() },
+                )
                 Text(
                     text = stringResource(R.string.trim_title),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
-                IconButton(
+                ViewerIconButton(
+                    icon = if (state.isMuted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+                    contentDescription = stringResource(if (state.isMuted) R.string.trim_unmute else R.string.trim_mute),
                     onClick = viewModel::toggleMute,
                     enabled = state.isReady && !exporting,
-                ) {
-                    Icon(
-                        imageVector = if (state.isMuted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                        contentDescription = stringResource(if (state.isMuted) R.string.trim_unmute else R.string.trim_mute),
-                        tint = if (state.isMuted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                IconButton(
+                    containerColor = if (state.isMuted) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = if (state.isMuted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ViewerIconButton(
+                    icon = Icons.AutoMirrored.Outlined.RotateRight,
+                    contentDescription = stringResource(R.string.trim_rotate),
                     onClick = viewModel::rotateClockwise,
                     enabled = state.isReady && !exporting,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                        contentDescription = stringResource(R.string.trim_rotate),
-                    )
-                }
+                )
             }
 
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Color.Black)
+                    // The black behind a video is the theme's scrim colour (black), not a colour of its own.
+                    .background(MaterialTheme.colorScheme.scrim)
                     .clipToBounds(),
                 contentAlignment = Alignment.Center,
             ) {
@@ -225,9 +255,18 @@ fun TrimScreen(
                 )
             }
 
+            // The controls: a tonal opaque bar that owns the navigation-bar inset.
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = barsProgress
+                        translationY = (1f - barsProgress) * 24.dp.toPx()
+                    }
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (state.isReady) {
                     TrimRangeBar(
@@ -243,39 +282,31 @@ fun TrimScreen(
                             player.seekTo(ms.coerceIn(0L, state.durationMs))
                         },
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(TrimMath.format(state.range.startMs, tenths = true), style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            stringResource(R.string.trim_length, TrimMath.format(state.range.lengthMs, tenths = true)),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        InfoPill(stringResource(R.string.trim_length, TrimMath.format(state.range.lengthMs, tenths = true)))
                         Text(TrimMath.format(state.range.endMs, tenths = true), style = MaterialTheme.typography.labelLarge)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = stringResource(R.string.trim_speed),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                        SingleChoiceSegmentedButtonRow {
-                            TrimMath.SupportedSpeeds.forEachIndexed { index, speed ->
-                                SegmentedButton(
-                                    selected = state.speed == speed,
-                                    onClick = { viewModel.setSpeed(speed) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = TrimMath.SupportedSpeeds.size),
-                                    enabled = state.isReady && !exporting,
-                                    icon = {},
-                                ) {
-                                    val label = if (speed == speed.toLong().toFloat()) "${speed.toInt()}x" else "${speed}x"
-                                    Text(label, style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
+                        ExpressiveToggleGroup(
+                            options = TrimMath.SupportedSpeeds.map(TrimMath::speedLabel),
+                            selectedIndex = TrimMath.SupportedSpeeds.indexOf(state.speed).coerceAtLeast(0),
+                            onSelect = { index -> viewModel.setSpeed(TrimMath.SupportedSpeeds[index]) },
+                            modifier = Modifier.width(220.dp),
+                        )
                     }
                 }
                 Row(
@@ -283,7 +314,8 @@ fun TrimScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    FilledIconButton(
+                    PlayPauseButton(
+                        isPlaying = isPlaying,
                         enabled = state.isReady && !exporting,
                         onClick = {
                             if (isPlaying) {
@@ -296,22 +328,20 @@ fun TrimScreen(
                                 player.play()
                             }
                         },
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(if (isPlaying) R.string.trim_pause else R.string.trim_play),
-                        )
-                    }
-                    Button(
+                    )
+                    val isTrimmed = !state.range.isWholeVideo(state.durationMs)
+                    ExpressivePillButton(
                         enabled = state.canSave,
                         onClick = {
                             player.pause()
                             viewModel.save()
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(56.dp),
                     ) {
-                        val isTrimmed = !state.range.isWholeVideo(state.durationMs)
-                        Text(stringResource(if (isTrimmed) R.string.trim_save else R.string.trim_save_copy))
+                        Text(
+                            stringResource(if (isTrimmed) R.string.trim_save else R.string.trim_save_copy),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
             }
@@ -343,3 +373,6 @@ private fun failureMessage(reason: TrimFailure): Int = when (reason) {
 }
 
 private const val PositionIntervalMs = 50L
+
+/** How long the viewer may stay up over this screen waiting for the first frame. */
+private const val HandOverTimeoutMs = 1_500L

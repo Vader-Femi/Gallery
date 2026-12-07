@@ -172,7 +172,9 @@ private fun GalleryScaffold() {
 
     // While the editor is open the grid under it still counts the viewer as showing: the viewer fades into the editor,
     // and the photo must not fly into its grid cell as the viewer goes (see ViewerSession.beginHandOverToEditor).
-    val editorShowing = currentDestination?.hasRoute<GalleryRoutes.Editor>() == true || route?.startsWith("editor") == true
+    val editorShowing = currentDestination?.hasRoute<GalleryRoutes.Editor>() == true ||
+        currentDestination?.hasRoute<GalleryRoutes.Trim>() == true ||
+        route?.startsWith("editor") == true
 
     // One shared-transition layout around the screens and the viewer, so a photo can travel between them.
     SharedTransitionLayout {
@@ -310,7 +312,7 @@ private fun GalleryScaffold() {
                         navController.navigate(GalleryRoutes.Editor(uri))
                     },
                     onTrim = { uri ->
-                        viewerSession.close()
+                        viewerSession.beginHandOverToEditor()
                         navController.navigate(GalleryRoutes.Trim(uri))
                     },
                 )
