@@ -1,6 +1,10 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.femi.gallery.presentation.editor
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,10 +33,9 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.PhotoFilter
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,11 +57,18 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
 import com.femi.gallery.domain.edit.ColorMatrices
 import com.femi.gallery.domain.edit.EditFilter
 import com.femi.gallery.domain.edit.EditState
+import com.femi.gallery.presentation.common.ExpressiveChip
 import com.femi.gallery.presentation.common.springyPress
 import com.femi.gallery.presentation.viewer.ViewerIconButton
 import kotlin.math.roundToInt
@@ -113,10 +123,10 @@ private fun CropStrip(state: EditorUiState, viewModel: EditorViewModel) {
             iconSize = 22.dp,
         )
         CropAspect.entries.forEach { aspect ->
-            FilterChip(
+            ExpressiveChip(
+                label = stringResource(aspect.label),
                 selected = state.aspect == aspect,
                 onClick = { viewModel.selectAspect(aspect) },
-                label = { Text(stringResource(aspect.label)) },
             )
         }
     }
@@ -163,10 +173,10 @@ private fun AdjustStrip(edit: EditState, viewModel: EditorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(AdjustKind.entries) { kind ->
-                FilterChip(
+                ExpressiveChip(
+                    label = stringResource(kind.label),
                     selected = chosen == kind,
                     onClick = { chosen = kind },
-                    label = { Text(stringResource(kind.label)) },
                 )
             }
         }
@@ -175,19 +185,37 @@ private fun AdjustStrip(edit: EditState, viewModel: EditorViewModel) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Slider(
-                value = value.coerceIn(chosen.range.start, chosen.range.endInclusive),
+            EditorSlider(
+                value = value,
                 onValueChange = { chosen.change(viewModel, it) },
                 onValueChangeFinished = viewModel::commitChange,
-                valueRange = chosen.range,
+                range = chosen.range,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                // Straighten is in degrees, the others in percent.
-                text = (value * if (chosen.range.endInclusive > 2f) 1f else 100f).roundToInt().toString(),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.width(40.dp).padding(start = 8.dp),
-            )
+            // The value; tapping it puts this adjustment back to unchanged (one step for Undo).
+            val haptic = LocalHapticFeedback.current
+            val valueText = (value * if (chosen.range.endInclusive > 2f) 1f else 100f).roundToInt().toString()
+            val resetDescription = stringResource(R.string.editor_reset) + " " + valueText
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    chosen.change(viewModel, 0f)
+                    viewModel.commitChange()
+                },
+                enabled = value != 0f,
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 8.dp).width(56.dp).semantics { contentDescription = resetDescription },
+            ) {
+                Text(
+                    // Straighten is in degrees, the others in percent.
+                    text = valueText,
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
         }
     }
 }
@@ -203,22 +231,37 @@ private fun FiltersStrip(state: EditorUiState, viewModel: EditorViewModel) {
     ) {
         items(EditFilter.entries) { filter ->
             val selected = state.edit.filter == filter
+            val interaction = remember { MutableInteractionSource() }
+            val corner by animateDpAsState(
+                targetValue = if (selected) 20.dp else 12.dp,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+                label = "filter corner",
+            )
+            val ring by animateDpAsState(
+                targetValue = if (selected) 3.dp else 0.dp,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+                label = "filter ring",
+            )
+            val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
             Column(
-                modifier = Modifier.clickable {
-                    feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    viewModel.setFilter(filter)
-                },
+                modifier = Modifier
+                    .springyPress(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton) {
+                        feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        viewModel.setFilter(filter)
+                    }
+                    .semantics { this.selected = selected },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(shape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .border(
-                            width = if (selected) 2.dp else 0.dp,
+                            width = ring.coerceAtLeast(0.dp),
                             color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = shape,
                         ),
                 ) {
                     if (thumbnail != null) {
@@ -285,16 +328,32 @@ internal fun ToolRow(selected: EditorTool?, onSelect: (EditorTool?) -> Unit) {
 private fun ToolButton(icon: ImageVector, @StringRes label: Int, selected: Boolean, onClick: () -> Unit) {
     val feedback = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
+    val corner by animateDpAsState(
+        targetValue = if (selected) 28.dp else 16.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "tool corner",
+    )
+    val container by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "tool container",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "tool content",
+    )
     Surface(
         onClick = {
             feedback.performHapticFeedback(HapticFeedbackType.ContextClick)
             onClick()
         },
         interactionSource = interaction,
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.springyPress(interaction),
+        // A spring can overshoot below zero, and a corner cannot be negative.
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+        color = container,
+        contentColor = content,
+        modifier = Modifier.springyPress(interaction).semantics { this.selected = selected },
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

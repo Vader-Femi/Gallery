@@ -1,12 +1,19 @@
 package com.femi.gallery.presentation.editor
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -15,9 +22,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.ui.theme.GalleryTheme
@@ -55,6 +65,16 @@ fun CropOverlay(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val density = LocalDensity.current
     val grabRadius = with(density) { CropGrabRadius.toPx() }
+    val haptic = LocalHapticFeedback.current
+    val activeColor = MaterialTheme.colorScheme.primary
+
+    // The handle (or the whole box) under the finger: it gets the theme colour and grows a little on a spring.
+    var active by remember { mutableStateOf<CropTouch?>(null) }
+    val lift by animateFloatAsState(
+        targetValue = if (active != null) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "crop handle lift",
+    )
 
     Canvas(
         modifier = modifier.pointerInput(Unit) {
@@ -63,13 +83,17 @@ fun CropOverlay(
                 onDragStart = { offset ->
                     val box = ZoomMath.cropBox(viewport.screenFrame(), currentCrop)
                     target = CropHitTest.at(offset.x, offset.y, box, grabRadius)
+                    active = target
+                    if (target != null) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 },
                 onDragEnd = {
                     target = null
+                    active = null
                     currentOnDragEnd()
                 },
                 onDragCancel = {
                     target = null
+                    active = null
                     currentOnDragEnd()
                 },
             ) { change, drag ->
@@ -98,9 +122,12 @@ fun CropOverlay(
         drawRect(dim, Offset(image.left, box.top), Size(box.left - image.left, box.height))
         drawRect(dim, Offset(box.right, box.top), Size(image.right - box.right, box.height))
 
-        // Border and rule-of-thirds grid.
+        val touched = active
+        val grabbed = lift.coerceIn(0f, 1.5f)
+
+        // Border and rule-of-thirds grid; the grid shows up more while the box is being moved.
         drawRect(Color.White, Offset(box.left, box.top), Size(box.width, box.height), style = Stroke(width = 2.dp.toPx()))
-        val grid = Color.White.copy(alpha = 0.5f)
+        val grid = Color.White.copy(alpha = if (touched == CropTouch.Move) 0.5f + 0.3f * grabbed else 0.5f)
         for (i in 1..2) {
             val x = box.left + box.width * i / 3f
             val y = box.top + box.height * i / 3f
@@ -108,26 +135,40 @@ fun CropOverlay(
             drawLine(grid, Offset(box.left, y), Offset(box.right, y), strokeWidth = 1.dp.toPx())
         }
 
-        // Side handles: a short bar in the middle of each side (left out when the box is too small to have room for it).
+        // Side handles: a short rounded bar in the middle of each side (left out when the box is too small for it).
         val barLength = minOf(28.dp.toPx(), box.width / 3f, box.height / 3f)
-        val barThickness = 5.dp.toPx()
         if (barLength >= 12.dp.toPx()) {
-            val radius = CornerRadius(barThickness / 2f, barThickness / 2f)
             val middleX = box.left + box.width / 2f
             val middleY = box.top + box.height / 2f
-            drawRoundRect(Color.White, Offset(middleX - barLength / 2f, box.top - barThickness / 2f), Size(barLength, barThickness), radius)
-            drawRoundRect(Color.White, Offset(middleX - barLength / 2f, box.bottom - barThickness / 2f), Size(barLength, barThickness), radius)
-            drawRoundRect(Color.White, Offset(box.left - barThickness / 2f, middleY - barLength / 2f), Size(barThickness, barLength), radius)
-            drawRoundRect(Color.White, Offset(box.right - barThickness / 2f, middleY - barLength / 2f), Size(barThickness, barLength), radius)
+            CropEdge.entries.forEach { edge ->
+                val on = touched == CropTouch.Edge(edge)
+                val thickness = 5.dp.toPx() * (1f + 0.4f * (if (on) grabbed else 0f))
+                val length = barLength * (1f + 0.25f * (if (on) grabbed else 0f))
+                val color = if (on) activeColor else Color.White
+                val radius = CornerRadius(thickness / 2f, thickness / 2f)
+                if (edge.horizontal) {
+                    val x = if (edge.isStart) box.left else box.right
+                    drawRoundRect(color, Offset(x - thickness / 2f, middleY - length / 2f), Size(thickness, length), radius)
+                } else {
+                    val y = if (edge.isStart) box.top else box.bottom
+                    drawRoundRect(color, Offset(middleX - length / 2f, y - thickness / 2f), Size(length, thickness), radius)
+                }
+            }
         }
 
-        // Corner handles.
+        // Corner handles: an L with rounded ends on each corner, inside the box.
+        val arm = minOf(22.dp.toPx(), box.width / 3f, box.height / 3f)
         CropCorner.entries.forEach { corner ->
-            drawCircle(
-                Color.White,
-                radius = 8.dp.toPx(),
-                center = Offset(CropHitTest.cornerX(box, corner), CropHitTest.cornerY(box, corner)),
-            )
+            val on = touched == CropTouch.Corner(corner)
+            val stroke = 4.dp.toPx() * (1f + 0.5f * (if (on) grabbed else 0f))
+            val length = arm * (1f + 0.3f * (if (on) grabbed else 0f))
+            val color = if (on) activeColor else Color.White
+            val x = CropHitTest.cornerX(box, corner)
+            val y = CropHitTest.cornerY(box, corner)
+            val towardX = if (corner.isLeft) 1f else -1f
+            val towardY = if (corner.isTop) 1f else -1f
+            drawLine(color, Offset(x, y), Offset(x + towardX * length, y), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(color, Offset(x, y), Offset(x, y + towardY * length), strokeWidth = stroke, cap = StrokeCap.Round)
         }
     }
 }

@@ -32,6 +32,9 @@ class EditorGuardTest {
     private val viewport get() = source("presentation/editor/EditorViewport.kt")
     private val markupOverlay get() = source("presentation/editor/MarkupOverlay.kt")
     private val cropOverlay get() = source("presentation/editor/CropOverlay.kt")
+    private val markupPanel get() = source("presentation/editor/MarkupPanel.kt")
+    private val editorSlider get() = source("presentation/editor/EditorSlider.kt")
+    private val controls get() = source("presentation/common/ExpressiveControls.kt")
 
     @Test
     fun thePhotoAndItsOverlaysLiveInOneViewport() {
@@ -83,7 +86,14 @@ class EditorGuardTest {
 
     @Test
     fun nothingIsColouredByHandAndHapticsGoThroughTheGate() {
-        for ((name, text) in listOf("EditorScreen.kt" to screen, "EditorStrips.kt" to strips, "EditorViewport.kt" to viewport)) {
+        for ((name, text) in listOf(
+            "EditorScreen.kt" to screen,
+            "EditorStrips.kt" to strips,
+            "EditorViewport.kt" to viewport,
+            "MarkupPanel.kt" to markupPanel,
+            "EditorSlider.kt" to editorSlider,
+            "ExpressiveControls.kt" to controls,
+        )) {
             assertFalse("$name: no hard-coded colour (dark mode, wallpaper colours)", Regex("""Color\(0x""").containsMatchIn(text))
             assertFalse("$name: no Color.White, Black, Gray or DarkGray", Regex("""Color\.(White|Black|Gray|DarkGray)""").containsMatchIn(text))
             assertFalse("$name: no direct view haptics, they would bypass the gate", text.contains("view.performHapticFeedback"))
@@ -137,5 +147,34 @@ class EditorGuardTest {
         assertTrue("the editor says when its photo is on screen", screen.contains("onReady()"))
         assertTrue("the nav host connects that to the viewer", source("presentation/navigation/GalleryNavHost.kt").contains("onReady = viewerSession::finishHandOverToEditor"))
         assertTrue("the grid keeps counting the viewer as showing while the editor is open", app.contains("viewerShowing || editorShowing"))
+    }
+
+    @Test
+    fun theStripsUseTheExpressiveControlsNotThePlainMaterialOnes() {
+        for ((name, text) in listOf("EditorScreen.kt" to screen, "EditorStrips.kt" to strips, "MarkupPanel.kt" to markupPanel)) {
+            for (plain in listOf("FilterChip", "AssistChip", "Button", "TextButton", "OutlinedButton", "IconButton", "Slider")) {
+                val hits = Regex("""(^|[^A-Za-z])$plain\(""").findAll(text).count()
+                assertEquals("$name uses a plain $plain: use ExpressiveChip, ExpressivePillButton, ViewerIconButton or EditorSlider", 0, hits)
+            }
+        }
+        assertTrue("the sliders are the editor's slider", strips.contains("EditorSlider(") && markupPanel.contains("EditorSlider("))
+        assertTrue("the chips are expressive", strips.contains("ExpressiveChip(") && markupPanel.contains("ExpressiveChip("))
+        assertTrue("Save is an expressive pill", screen.contains("ExpressivePillButton("))
+    }
+
+    @Test
+    fun cornersAndRingsThatSpringAreNeverNegative() {
+        for ((name, text) in listOf("ExpressiveControls.kt" to controls, "EditorStrips.kt" to strips, "MarkupPanel.kt" to markupPanel)) {
+            if (text.contains("animateDpAsState(")) {
+                assertTrue("$name: a spring can overshoot below zero, clamp with coerceAtLeast(0.dp)", text.contains("coerceAtLeast(0.dp)"))
+            }
+        }
+    }
+
+    @Test
+    fun theCropHandlesFeelTheTouch() {
+        assertTrue("a tick when a handle is grabbed, through the gate", cropOverlay.contains("LocalHapticFeedback.current") && cropOverlay.contains("performHapticFeedback"))
+        assertTrue("the grabbed handle is highlighted", cropOverlay.contains("var active") && cropOverlay.contains("activeColor"))
+        assertTrue("the sliders tick through the gate", editorSlider.contains("SliderDetents.crossed(") && editorSlider.contains("LocalHapticFeedback.current"))
     }
 }

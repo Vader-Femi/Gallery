@@ -1,10 +1,15 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.femi.gallery.presentation.editor
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,15 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,12 +34,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.femi.gallery.R
@@ -48,7 +51,11 @@ import com.femi.gallery.domain.edit.MarkupPalette
 import com.femi.gallery.domain.edit.MarkupSticker
 import com.femi.gallery.domain.edit.MarkupText
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
+import com.femi.gallery.presentation.common.ExpressiveChip
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import com.femi.gallery.presentation.common.ExpressivePillButton
+import com.femi.gallery.presentation.common.springyPress
+import com.femi.gallery.presentation.viewer.ViewerIconButton
 
 /** The text being typed: [id] is the text that is being changed, or null for a new one. */
 private class TextEntry(val id: Long?, val initial: String)
@@ -72,9 +79,15 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                 ModeChip(R.string.markup_text, state.markupMode == MarkupMode.Text) { viewModel.setMarkupMode(MarkupMode.Text) }
                 ModeChip(R.string.markup_stickers, state.markupMode == MarkupMode.Sticker) { viewModel.setMarkupMode(MarkupMode.Sticker) }
             }
-            IconButton(onClick = viewModel::deleteSelected, enabled = selected != null) {
-                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.markup_delete))
-            }
+            ViewerIconButton(
+                icon = Icons.Outlined.Delete,
+                contentDescription = stringResource(R.string.markup_delete),
+                onClick = viewModel::deleteSelected,
+                enabled = selected != null,
+                width = 40.dp,
+                height = 40.dp,
+                iconSize = 22.dp,
+            )
         }
 
         // Colours: for the pen, and for the selected text.
@@ -84,10 +97,10 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
                     Swatch(color = color, chosen = color == state.penColor) { viewModel.setPenColor(color) }
                 }
                 if (state.markupMode == MarkupMode.Draw) {
-                    FilterChip(
+                    ExpressiveChip(
+                        label = stringResource(R.string.markup_highlighter),
                         selected = state.highlighter,
                         onClick = { viewModel.setHighlighter(!state.highlighter) },
-                        label = { Text(stringResource(R.string.markup_highlighter)) },
                         modifier = Modifier.padding(start = 8.dp).align(Alignment.CenterVertically),
                     )
                 }
@@ -101,10 +114,12 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
 
             MarkupMode.Text -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { entry = TextEntry(null, "") }) { Text(stringResource(R.string.markup_add_text)) }
+                    ExpressivePillButton(onClick = { entry = TextEntry(null, "") }) {
+                        Text(stringResource(R.string.markup_add_text), style = MaterialTheme.typography.labelLarge)
+                    }
                     if (selected is MarkupText) {
-                        TextButton(onClick = { entry = TextEntry(selected.id, selected.text) }) {
-                            Text(stringResource(R.string.markup_edit_text))
+                        ExpressivePillButton(onClick = { entry = TextEntry(selected.id, selected.text) }, tonal = true) {
+                            Text(stringResource(R.string.markup_edit_text), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -121,11 +136,17 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
 
             MarkupMode.Sticker -> {
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    val haptic = LocalHapticFeedback.current
                     MarkupPalette.stickers.forEach { emoji ->
+                        val interaction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clickable(role = Role.Button) { viewModel.addSticker(emoji) }
+                                .springyPress(interaction)
+                                .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    viewModel.addSticker(emoji)
+                                }
                                 .semantics { contentDescription = emoji },
                             contentAlignment = Alignment.Center,
                         ) { Text(emoji, fontSize = 28.sp) }
@@ -173,17 +194,33 @@ fun MarkupPanel(state: EditorUiState, viewModel: EditorViewModel) {
 
 @Composable
 private fun ModeChip(label: Int, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) })
+    ExpressiveChip(label = stringResource(label), selected = selected, onClick = onClick)
 }
 
 /** A colour to pick: a 44 dp touch area around a 28 dp disc, with a ring when it is the one in use. */
 @Composable
 private fun Swatch(color: Int, chosen: Boolean, onClick: () -> Unit) {
     val description = stringResource(R.string.markup_color)
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val ring by animateDpAsState(
+        targetValue = if (chosen) 3.dp else 1.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "swatch ring",
+    )
+    val ringColor by animateColorAsState(
+        targetValue = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "swatch ring color",
+    )
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .springyPress(interaction)
+            .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton) {
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onClick()
+            }
             .semantics {
                 contentDescription = description
                 selected = chosen
@@ -194,13 +231,7 @@ private fun Swatch(color: Int, chosen: Boolean, onClick: () -> Unit) {
             modifier = Modifier
                 .size(28.dp)
                 .background(Color(color), CircleShape)
-                .border(
-                    BorderStroke(
-                        if (chosen) 3.dp else 1.dp,
-                        if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    ),
-                    CircleShape,
-                ),
+                .border(BorderStroke(ring.coerceAtLeast(0.dp), ringColor), CircleShape),
         )
     }
 }
@@ -215,11 +246,11 @@ private fun MarkupSlider(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(88.dp))
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
+        EditorSlider(
+            value = value,
             onValueChange = onChange,
             onValueChangeFinished = onChangeFinished,
-            valueRange = range,
+            range = range,
             modifier = Modifier.weight(1f),
         )
     }

@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -76,6 +75,7 @@ import com.femi.gallery.domain.edit.TouchMode
 import com.femi.gallery.domain.edit.ZoomMath
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
+import com.femi.gallery.presentation.common.ExpressivePillButton
 import com.femi.gallery.presentation.selection.WriteRequestHandler
 import com.femi.gallery.presentation.viewer.ViewerIconButton
 
@@ -331,11 +331,14 @@ private fun EditorTopBar(
                 }
             }
         }
-        Button(onClick = onSaveReplace, enabled = canSave) { Text(stringResource(R.string.editor_save)) }
+        ExpressivePillButton(onClick = onSaveReplace, enabled = canSave) {
+            Text(stringResource(R.string.editor_save), style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
 /** The strip of the open tool above the one row of tools; with no tool open there is only the row. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EditorBottomBar(state: EditorUiState, viewModel: EditorViewModel, modifier: Modifier = Modifier) {
     // While the strip folds away the tool is already null, so what it showed is kept until it is gone.
@@ -350,8 +353,8 @@ private fun EditorBottomBar(state: EditorUiState, viewModel: EditorViewModel, mo
     ) {
         AnimatedVisibility(
             visible = state.tool != null,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
         ) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                 ToolStrip(tool = state.tool ?: lastTool, state = state, viewModel = viewModel)
