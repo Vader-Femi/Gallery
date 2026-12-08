@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +48,10 @@ import com.femi.gallery.presentation.common.ExpressiveChip
 import com.femi.gallery.presentation.common.SheetHeader
 import com.femi.gallery.presentation.common.springyPress
 import java.util.Locale
+import androidx.compose.ui.platform.LocalLocale
 
 /** Playback speed: one chip for each speed, the one in use filled. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpeedSheet(player: Player, speed: Float, onDismiss: () -> Unit) {
     ExpressiveBottomSheet(onDismissRequest = onDismiss) {
@@ -86,7 +89,7 @@ internal fun AudioTrackSheet(player: Player, tracks: Tracks, onDismiss: () -> Un
             val format = group.getTrackFormat(index)
             number++
             TrackOption(
-                label = TrackLabel.name(format.label, format.language, Locale.getDefault(), context.getString(R.string.player_track_unknown, number)),
+                label = TrackLabel.name(format.label, format.language, LocalLocale.current.platformLocale, stringResource(R.string.player_track_unknown, number)),
                 selected = group.isTrackSelected(index),
                 choose = {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -121,7 +124,7 @@ internal fun SubtitleSheet(player: Player, tracks: Tracks, onDismiss: () -> Unit
             val format = group.getTrackFormat(index)
             number++
             TrackOption(
-                label = TrackLabel.name(format.label, format.language, Locale.getDefault(), context.getString(R.string.player_track_unknown, number)),
+                label = TrackLabel.name(format.label, format.language, LocalLocale.current.platformLocale, stringResource(R.string.player_track_unknown, number)),
                 selected = !disabled && group.isTrackSelected(index),
                 choose = {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -135,6 +138,7 @@ internal fun SubtitleSheet(player: Player, tracks: Tracks, onDismiss: () -> Unit
     TrackSheet(title = stringResource(R.string.player_subtitles), icon = Icons.Outlined.ClosedCaption, options = options, onDismiss = onDismiss)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TrackSheet(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, options: List<TrackOption>, onDismiss: () -> Unit) {
     ExpressiveBottomSheet(onDismissRequest = onDismiss) {
