@@ -29,6 +29,7 @@ class TrimGuardTest {
     private val screen get() = source("presentation/trim/TrimScreen.kt")
     private val bar get() = source("presentation/trim/TrimRangeBar.kt")
     private val controls get() = source("presentation/trim/TrimControls.kt")
+    private val playButton get() = source("presentation/common/ExpressivePlayPauseButton.kt")
 
     @Test
     fun theBarsAreTonalOpaqueAndOwnTheInsets() {
@@ -47,25 +48,25 @@ class TrimGuardTest {
     fun theScreenUsesTheExpressiveControlsNotThePlainMaterialOnes() {
         for (plain in listOf("IconButton", "FilledIconButton", "Button", "TextButton", "SegmentedButton", "SingleChoiceSegmentedButtonRow")) {
             val hits = Regex("""(^|[^A-Za-z])$plain\(""").findAll(screen).count()
-            assertEquals("TrimScreen.kt uses a plain $plain: use ViewerIconButton, ExpressivePillButton, PlayPauseButton or ExpressiveToggleGroup", 0, hits)
+            assertEquals("TrimScreen.kt uses a plain $plain: use ViewerIconButton, ExpressivePillButton, ExpressivePlayPauseButton or ExpressiveToggleGroup", 0, hits)
         }
-        assertTrue(screen.contains("ExpressiveToggleGroup(") && screen.contains("ExpressivePillButton(") && screen.contains("PlayPauseButton("))
+        assertTrue(screen.contains("ExpressiveToggleGroup(") && screen.contains("ExpressivePillButton(") && screen.contains("ExpressivePlayPauseButton("))
     }
 
     @Test
     fun nothingIsColouredByHandAndHapticsGoThroughTheGate() {
-        for ((name, text) in listOf("TrimScreen.kt" to screen, "TrimRangeBar.kt" to bar, "TrimControls.kt" to controls)) {
+        for ((name, text) in listOf("TrimScreen.kt" to screen, "TrimRangeBar.kt" to bar, "TrimControls.kt" to controls, "ExpressivePlayPauseButton.kt" to playButton)) {
             assertFalse("$name: no hard-coded colour", Regex("""Color\(0x""").containsMatchIn(text))
             assertFalse("$name: no Color.White, Black, Gray or DarkGray", Regex("""Color\.(White|Black|Gray|DarkGray)""").containsMatchIn(text))
             assertFalse("$name: no direct view haptics, they would bypass the gate", text.contains("view.performHapticFeedback"))
         }
         assertTrue("the handles tick when grabbed", bar.contains("LocalHapticFeedback.current") && bar.contains("performHapticFeedback"))
-        assertTrue("play and pause clicks through the gate", controls.contains("LocalHapticFeedback.current"))
+        assertTrue("play and pause clicks through the gate", playButton.contains("LocalHapticFeedback.current"))
     }
 
     @Test
     fun springingSizesAndCornersAreNeverNegative() {
-        for ((name, text) in listOf("TrimRangeBar.kt" to bar, "TrimControls.kt" to controls)) {
+        for ((name, text) in listOf("TrimRangeBar.kt" to bar, "ExpressivePlayPauseButton.kt" to playButton)) {
             assertTrue("$name animates a size or a corner on a spring", text.contains("animateDpAsState("))
             assertTrue("$name: a spring can overshoot below zero, clamp with coerceAtLeast(0.dp)", text.contains("coerceAtLeast(0.dp)"))
         }

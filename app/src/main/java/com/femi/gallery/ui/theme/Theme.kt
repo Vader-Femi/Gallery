@@ -15,6 +15,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +90,27 @@ private val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Whether the colours follow the wallpaper (set by [GalleryTheme]); [AlwaysDarkTheme] needs to know. */
+private val LocalDynamicColor = staticCompositionLocalOf { true }
+
+/**
+ * The theme in its dark form whatever the app theme is, with the same wallpaper colours when those are on. For screens
+ * that sit on black (the video player), where the controls must not turn into a bright light-theme slab. It changes
+ * only the colours: the system bars and the background stay as the app theme left them.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AlwaysDarkTheme(content: @Composable () -> Unit) {
+    val colorScheme = if (LocalDynamicColor.current) dynamicDarkColorScheme(LocalContext.current) else DarkColorScheme
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        shapes = ExpressiveShapes,
+        motionScheme = MotionScheme.expressive(),
+        content = content,
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GalleryTheme(
@@ -116,18 +139,20 @@ fun GalleryTheme(
         }
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = ExpressiveShapes,
-        motionScheme = MotionScheme.expressive(),
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.fillMaxSize(),
+    CompositionLocalProvider(LocalDynamicColor provides dynamicColor) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = ExpressiveShapes,
+            motionScheme = MotionScheme.expressive(),
         ) {
-            content()
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                content()
+            }
         }
     }
 }

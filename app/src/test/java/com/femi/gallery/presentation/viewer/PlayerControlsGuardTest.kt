@@ -7,10 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A guard on the source text, not a behaviour test: the full-screen video player's buttons share the app's expressive
- * feel (a spring press, a click that follows the "Expressive haptics" setting). Its top buttons are Compose and its
- * transport and bottom buttons are views from an XML layout, which these tests cannot run. If one fails after an edit,
- * a button may have lost its feedback: read the failure before changing the test.
+ * A guard on the source text, not a behaviour test: the full-screen video player's controls are Compose over a
+ * PlayerView whose own controller is turned off, in the app's expressive style (tonal surfaces on the dark form of the
+ * theme, a spring press, clicks that follow the "Expressive haptics" setting). If one fails after an edit, a rule may
+ * have been broken: read the failure before changing the test. The maths is tested in PlayerMathTest.
  */
 class PlayerControlsGuardTest {
 
@@ -26,49 +26,76 @@ class PlayerControlsGuardTest {
         error("File not found: $relative")
     }
 
-    private fun player() = file("java/com/femi/gallery/presentation/viewer/VideoPlayerScreen.kt").readText()
+    private fun exists(relative: String): Boolean = try { file(relative).exists() } catch (_: IllegalStateException) { false }
+
+    private fun viewer(name: String) = file("java/com/femi/gallery/presentation/viewer/$name").readText()
+
+    private val player get() = viewer("VideoPlayerScreen.kt")
+    private val panel get() = viewer("PlayerControls.kt")
+    private val seekBar get() = viewer("PlayerSeekBar.kt")
+    private val sheets get() = viewer("PlayerSheets.kt")
 
     @Test
-    fun theTopButtonsHaveTheSpringPressAndAClick() {
-        val text = player()
-        val start = text.indexOf("private fun PlayerTopButton(")
-        assertTrue("PlayerTopButton not found", start >= 0)
-        val button = text.substring(start)
-        assertTrue("the top buttons need springyPress", button.contains("springyPress("))
-        assertTrue("their click must go through LocalHapticFeedback (the gate)", button.contains("LocalHapticFeedback.current"))
-    }
-
-    @Test
-    fun theViewButtonsClickOnlyWhenTheHapticGateIsOn() {
-        val text = player()
-        assertTrue("the views' click helper was removed", text.contains("fun android.view.View.clickOnButtons()"))
-        assertTrue("it must be attached to the player", text.contains("clickOnButtons()\n"))
-        val uses = Regex("""performHapticFeedback\(android\.view\.HapticFeedbackConstants""").findAll(text).count()
-        // The check sits on the line above the call, inside the same if.
-        val gated = Regex("""HapticsGate\.enabled\)? ?\{?\s*view\.performHapticFeedback\(android\.view""").findAll(text).count()
-        assertEquals("every view haptic must check HapticsGate.enabled", uses, gated)
-    }
-
-    @Test
-    fun theTransportAndBottomButtonsPressLikeTheOthers() {
-        val layout = file("res/layout/exo_player_control_view.xml").readText()
-        for (id in listOf(
-            "exo_repeat_toggle", "exo_subtitle", "exo_playback_speed", "exo_audio_track", "exo_fullscreen",
-            "exo_overflow_show", "exo_rew_with_amount", "exo_play_pause", "exo_ffwd_with_amount",
-        )) {
-            val at = layout.indexOf("android:id=\"@id/$id\"")
-            assertTrue("$id not found in the control layout", at >= 0)
-            val tag = layout.substring(at, layout.indexOf("/>", at))
-            assertTrue("$id needs the pressed animator", tag.contains("android:stateListAnimator=\"@animator/expressive_press\""))
+    fun thePlayersOwnControllerIsGoneAndNeverBuilt() {
+        val layout = file("res/layout/full_player_view.xml").readText()
+        assertTrue("the player view must turn its controller off", layout.contains("app:use_controller=\"false\""))
+        assertTrue("the full-screen player keeps a surface view", layout.contains("app:surface_type=\"surface_view\""))
+        assertTrue("the player is made from that layout", player.contains("R.layout.full_player_view"))
+        assertFalse("no PlayerView made in code (that would build the controller)", player.contains("PlayerView(ctx)"))
+        for (gone in listOf("res/layout/exo_player_control_view.xml", "res/animator/expressive_press.xml", "res/values/styles.xml")) {
+            assertFalse("$gone belonged to the old controller", exists(gone))
         }
-        assertTrue(file("res/animator/expressive_press.xml").exists())
+        assertFalse("the XML controller's click helper is gone", player.contains("clickOnButtons"))
+        assertFalse("the controller's show and hide are not used any more", player.contains("showController") || player.contains("hideController"))
+    }
+
+    @Test
+    fun theControlsAreDarkTonalAndHideAndShowFromOnePlace() {
+        assertTrue("the controls are on the dark form of the theme", player.contains("AlwaysDarkTheme {"))
+        assertTrue("the panel is only there when the controls are shown (not locked, not in PiP)", player.contains("val controlsShown = controlsVisible && !isLocked && !isInPip"))
+        assertTrue("the auto-hide follows the pure policy", player.contains("ControlsPolicy.shouldAutoHide("))
+        assertTrue("the top buttons are the same ones as the viewer's", player.contains("ViewerIconButton("))
+        assertFalse("the old translucent top button is gone", player.contains("PlayerTopButton"))
+        assertTrue("the panel is a tonal surface", panel.contains("surfaceContainer"))
+    }
+
+    @Test
+    fun theNewControlsPressAndClickLikeTheOthers() {
+        for ((name, text) in listOf("PlayerControls.kt" to panel, "PlayerSeekBar.kt" to seekBar, "PlayerSheets.kt" to sheets)) {
+            assertTrue("$name: clicks go through LocalHapticFeedback (the gate)", text.contains("LocalHapticFeedback.current"))
+            assertFalse("$name: no direct view haptics", text.contains("view.performHapticFeedback"))
+            assertFalse("$name: no hard-coded colour", Regex("""Color\(0x""").containsMatchIn(text))
+            assertFalse("$name: no Color.White, Black, Gray or DarkGray", Regex("""Color\.(White|Black|Gray|DarkGray)""").containsMatchIn(text))
+            for (plain in listOf("IconButton", "Button", "TextButton", "FilterChip", "Slider")) {
+                val hits = Regex("""(^|[^A-Za-z])$plain\(""").findAll(text).count()
+                assertEquals("$name uses a plain $plain: use the expressive controls", 0, hits)
+            }
+            if (text.contains("animateDpAsState(")) {
+                assertTrue("$name: a spring can overshoot below zero, clamp with coerceAtLeast(0.dp)", text.contains("coerceAtLeast(0.dp)"))
+            }
+        }
+        assertTrue("the round buttons spring", panel.contains("springyPress("))
+        assertTrue("the track rows spring", sheets.contains("springyPress("))
+        assertTrue("play and pause is the shared morphing button", panel.contains("ExpressivePlayPauseButton("))
+    }
+
+    @Test
+    fun theControlsDoNotRunWhileTheyAreHidden() {
+        assertTrue("the position is only polled while the controls are on screen", panel.contains("while (active && !scrubbing)"))
+        assertTrue("the panel keeps the touches that are not on a button from the video under it", panel.contains("detectTapGestures"))
+    }
+
+    @Test
+    fun theSheetsUseTheExpressiveSheet() {
+        assertEquals("every sheet is the app's expressive sheet", 2, Regex("""ExpressiveBottomSheet\(""").findAll(sheets).count())
+        assertFalse(sheets.contains("ModalBottomSheet("))
     }
 
     @Test
     fun theLockedFolderRuleIsStillInPlace() {
-        // Patch 148 touched the buttons next to it: the sound-only button must still be the one and only use.
-        val uses = Regex("""onClick\s*=\s*switchToBackgroundAudio""").findAll(player()).count()
+        // The sound-only button must still be the one and only use, and Locked must never allow background playback.
+        val uses = Regex("""onClick\s*=\s*switchToBackgroundAudio""").findAll(player).count()
         assertEquals(1, uses)
-        assertFalse(player().contains("allowBackground = true"))
+        assertFalse(player.contains("allowBackground = true"))
     }
 }

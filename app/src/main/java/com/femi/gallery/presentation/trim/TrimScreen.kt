@@ -63,6 +63,7 @@ import kotlinx.coroutines.delay
 import com.femi.gallery.presentation.common.ExpressiveAlertDialog
 import com.femi.gallery.presentation.common.ExpressiveDialogButton
 import com.femi.gallery.presentation.common.ExpressivePillButton
+import com.femi.gallery.presentation.common.ExpressivePlayPauseButton
 import com.femi.gallery.presentation.common.ExpressiveToggleGroup
 import com.femi.gallery.presentation.viewer.ViewerIconButton
 import androidx.compose.material.icons.outlined.Info
@@ -314,7 +315,7 @@ fun TrimScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    PlayPauseButton(
+                    ExpressivePlayPauseButton(
                         isPlaying = isPlaying,
                         enabled = state.isReady && !exporting,
                         onClick = {

@@ -18,7 +18,6 @@ import android.provider.OpenableColumns
 import android.view.GestureDetector
 import android.view.ViewConfiguration
 import android.view.MotionEvent
-import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -79,7 +78,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -99,7 +97,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.util.RepeatModeUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.session.MediaSession
@@ -107,7 +104,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.femi.gallery.MainActivity
 import com.femi.gallery.R
-import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.playback.PlayerFactory
 import com.femi.gallery.playback.VideoPlaybackService
 import com.femi.gallery.presentation.common.ImmersiveMode
@@ -118,9 +114,20 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
 import androidx.media3.common.MediaItem as PlayerMediaItem
+import android.view.LayoutInflater
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.femi.gallery.domain.player.ControlsPolicy
+import com.femi.gallery.domain.player.PlayerTime
+import com.femi.gallery.domain.player.RepeatToggle
+import com.femi.gallery.ui.theme.AlwaysDarkTheme
 
 private const val PIP_ACTION_PLAY_PAUSE = "com.femi.gallery.action.PIP_PLAY_PAUSE"
-private const val ControlsTimeoutMs = 3_000
 
 private data class SwipeSeekInfo(
     val targetMs: Long,
@@ -146,7 +153,7 @@ private enum class DragMode { None, Seek, Volume }
  * - Controls lock (touch-lock mode)
  * - Background audio with full system media notification and return-to-player intent
  */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FullVideoPlayer(
     uri: String,
@@ -196,7 +203,12 @@ fun FullVideoPlayer(
     var isInPip by remember { mutableStateOf(value = false) }
     var isSwitchedToAudio by rememberSaveable(uri) { mutableStateOf(value = false) }
 
-    var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
+    // The controls are Compose now: what keeps them on screen or sends them away is here.
+    var scrubbing by remember { mutableStateOf(value = false) }
+    var speedSheetOpen by remember { mutableStateOf(value = false) }
+    var audioSheetOpen by remember { mutableStateOf(value = false) }
+    var subtitleSheetOpen by remember { mutableStateOf(value = false) }
+    var interactionTick by remember { mutableIntStateOf(0) }
     var swipeSeekInfo by remember { mutableStateOf<SwipeSeekInfo?>(null) }
     var swipeVolumeInfo by remember { mutableStateOf<SwipeVolumeInfo?>(null) }
 
@@ -375,6 +387,17 @@ fun FullVideoPlayer(
 
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
 
+    val controlsShown = controlsVisible && !isLocked && !isInPip
+    val ui = rememberPlayerUiState(player, active = controlsShown, scrubbing = scrubbing)
+    val anySheetOpen = speedSheetOpen || audioSheetOpen || subtitleSheetOpen
+    // The controls go away by themselves after a few seconds without a touch, while the video plays.
+    LaunchedEffect(controlsShown, isPlaying, scrubbing, anySheetOpen, interactionTick) {
+        if (controlsShown && ControlsPolicy.shouldAutoHide(isPlaying, scrubbing, anySheetOpen)) {
+            delay(ControlsPolicy.AUTO_HIDE_MS)
+            controlsVisible = false
+        }
+    }
+
     DisposableEffect(view, isPlaying) {
         view.keepScreenOn = isPlaying
         onDispose {
@@ -530,15 +553,9 @@ fun FullVideoPlayer(
                         return true
                     }
                     if (!isInPip) {
-                        val pv = playerViewRef
-                        if (pv != null) {
-                            if (pv.isControllerFullyVisible) {
-                                pv.hideController()
-                            } else {
-                                pv.showController()
-                            }
-                            return true
-                        }
+                        controlsVisible = !controlsVisible
+                        interactionTick++
+                        return true
                     }
                     return false
                 }
@@ -601,27 +618,10 @@ fun FullVideoPlayer(
                 // The controls sit above the navigation bar instead of under it.
                 .windowInsetsPadding(if (isInPip) WindowInsets(0, 0, 0, 0) else WindowInsets.navigationBars),
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                // From a layout with the controller turned off: the controls are Compose, over this view.
+                (LayoutInflater.from(ctx).inflate(R.layout.full_player_view, null, false) as PlayerView).apply {
                     this.player = player
-                    playerViewRef = this
-                    useController = !isLocked && !isInPip
-                    controllerAutoShow = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    controllerShowTimeoutMs = ControlsTimeoutMs
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    setShowPreviousButton(false)
-                    setShowNextButton(false)
-                    setShowFastForwardButton(true)
-                    setShowRewindButton(true)
-                    setShowSubtitleButton(true)
-                    setRepeatToggleModes(
-                        RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL or RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE
-                    )
-                    setControllerVisibilityListener(
-                        PlayerView.ControllerVisibilityListener { visibility ->
-                            controlsVisible = visibility == View.VISIBLE && !isLocked
-                        },
-                    )
                     @android.annotation.SuppressLint("ClickableViewAccessibility")
                     setOnTouchListener { _, event ->
                         gestureDetector.onTouchEvent(event)
@@ -635,27 +635,15 @@ fun FullVideoPlayer(
                         }
                         true
                     }
-                    clickOnButtons()
                 }
             },
             update = {
-                playerViewRef = it
                 it.player = player
-                it.useController = !isLocked && !isInPip
                 it.keepScreenOn = isPlaying
-                it.setShowPreviousButton(false)
-                it.setShowNextButton(false)
-                it.setShowFastForwardButton(true)
-                it.setShowRewindButton(true)
-                it.setShowSubtitleButton(true)
-                it.setRepeatToggleModes(
-                    RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL or RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE
-                )
             },
             onRelease = {
                 it.keepScreenOn = false
                 it.player = null
-                playerViewRef = null
             },
         )
 
@@ -684,7 +672,7 @@ fun FullVideoPlayer(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "${formatPlayerTime(targetMs)} / ${formatPlayerTime(durationMs)}",
+                            text = "${PlayerTime.format(targetMs)} / ${PlayerTime.format(durationMs)}",
                             color = Color.White,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -740,67 +728,110 @@ fun FullVideoPlayer(
             }
         }
 
-        // Top bar with controls: Back, Title/Trailing, Audio Background, Screen Rotate, PiP, and Lock
-        AnimatedVisibility(
-            visible = controlsVisible && !isLocked && !isInPip,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopStart),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        // The controls are dark whatever the app theme is: they sit on a video. Over it, tonal opaque buttons and a
+        // floating tonal panel, instead of a gradient.
+        AlwaysDarkTheme {
+            // Top row: Back, Trailing, Audio Background, Screen Rotate, PiP, and Lock
+            AnimatedVisibility(
+                visible = controlsShown,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                modifier = Modifier.align(Alignment.TopStart),
             ) {
-                PlayerTopButton(
-                    onClick = onClose,
-                    contentDescription = stringResource(R.string.viewer_back),
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ViewerIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.viewer_back),
+                        onClick = onClose,
+                    )
 
-                Box(modifier = Modifier.weight(1f))
-                trailing()
+                    Box(modifier = Modifier.weight(1f))
+                    trailing()
 
-                // Switch to audio in background button
-                if (allowBackground) {
-                    PlayerTopButton(
-                        onClick = switchToBackgroundAudio,
-                        contentDescription = stringResource(R.string.player_switch_to_audio),
-                        imageVector = Icons.Rounded.Headphones,
+                    // Switch to audio in background button
+                    if (allowBackground) {
+                        ViewerIconButton(
+                            icon = Icons.Rounded.Headphones,
+                            contentDescription = stringResource(R.string.player_switch_to_audio),
+                            onClick = switchToBackgroundAudio,
+                        )
+                    }
+
+                    // Rotate orientation button
+                    ViewerIconButton(
+                        icon = Icons.Rounded.ScreenRotation,
+                        contentDescription = stringResource(R.string.player_rotate),
+                        onClick = toggleOrientation,
+                    )
+
+                    // Picture-in-Picture button (API 26+)
+                    if (supportsPip) {
+                        ViewerIconButton(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            contentDescription = stringResource(R.string.player_pip),
+                            onClick = enterPip,
+                        )
+                    }
+
+                    // Lock controls button
+                    ViewerIconButton(
+                        icon = Icons.Rounded.Lock,
+                        contentDescription = stringResource(R.string.player_lock),
+                        onClick = {
+                            isLocked = true
+                            controlsVisible = false
+                        },
+                        haptic = HapticFeedbackType.ToggleOn,
                     )
                 }
+            }
 
-                // Rotate orientation button
-                PlayerTopButton(
-                    onClick = toggleOrientation,
-                    contentDescription = stringResource(R.string.player_rotate),
-                    imageVector = Icons.Rounded.ScreenRotation,
-                )
-
-                // Picture-in-Picture button (API 26+)
-                if (supportsPip) {
-                    PlayerTopButton(
-                        onClick = enterPip,
-                        contentDescription = stringResource(R.string.player_pip),
-                        imageVector = Icons.Rounded.PictureInPictureAlt,
-                    )
-                }
-
-                // Lock controls button
-                PlayerTopButton(
-                    onClick = {
-                        isLocked = true
-                        controlsVisible = false
+            // The control panel at the bottom.
+            AnimatedVisibility(
+                visible = controlsShown,
+                enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 } + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = slideOutVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 } + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                PlayerControlsPanel(
+                    ui = ui,
+                    isPlaying = isPlaying,
+                    onPlayPause = {
+                        if (player.isPlaying) {
+                            player.pause()
+                        } else {
+                            // At the end of the video, play goes back to the start.
+                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+                            player.play()
+                        }
                     },
-                    contentDescription = stringResource(R.string.player_lock),
-                    imageVector = Icons.Rounded.Lock,
-                    haptic = HapticFeedbackType.ToggleOn,
+                    onSeekTo = { ms ->
+                        player.seekTo(ms)
+                        ui.showPosition(ms)
+                    },
+                    onScrubbingChange = { scrubbing = it },
+                    onToggleRepeat = { player.repeatMode = RepeatToggle.next(player.repeatMode) },
+                    onSpeed = { speedSheetOpen = true },
+                    onSubtitles = { subtitleSheetOpen = true },
+                    onAudio = { audioSheetOpen = true },
+                    onInteraction = { interactionTick++ },
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
             }
+
+            if (speedSheetOpen) SpeedSheet(player = player, speed = ui.speed, onDismiss = { speedSheetOpen = false })
+            if (audioSheetOpen) AudioTrackSheet(player = player, tracks = ui.tracks, onDismiss = { audioSheetOpen = false })
+            if (subtitleSheetOpen) SubtitleSheet(player = player, tracks = ui.tracks, onDismiss = { subtitleSheetOpen = false })
         }
 
         // Floating Unlock button when controls are locked
@@ -895,19 +926,6 @@ fun FullVideoPlayer(
     }
 }
 
-/** Formats playback timestamp into m:ss or h:mm:ss. */
-private fun formatPlayerTime(ms: Long): String {
-    val totalSeconds = (ms / 1000).coerceAtLeast(0)
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    val hours = minutes / 60
-    return if (hours > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", hours, minutes % 60, seconds)
-    } else {
-        String.format(Locale.US, "%02d:%02d", minutes, seconds)
-    }
-}
-
 /** Helper to extract Activity from Context. */
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -923,54 +941,3 @@ private fun pipAspectRatio(width: Int, height: Int): Rational? {
 }
 
 private const val PIP_REQUEST_CODE = 101
-
-@Composable
-private fun PlayerTopButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    haptic: HapticFeedbackType = HapticFeedbackType.ContextClick,
-) {
-    val feedback = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        onClick = {
-            feedback.performHapticFeedback(haptic)
-            onClick()
-        },
-        interactionSource = interaction,
-        shape = CircleShape,
-        color = Color.Black.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-        modifier = modifier.size(44.dp).springyPress(interaction),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = imageVector,
-                contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-/**
- * A click on every button of the player's own controls (play, rewind, speed, subtitles, ...), which are views, not
- * Compose. It only listens: the touch goes on to the button, so Media3 still gets its click. It follows the
- * "Expressive haptics" setting through [HapticsGate], and the phone's own touch feedback setting still wins.
- */
-private fun android.view.View.clickOnButtons() {
-    if (this is android.widget.ImageButton || this is android.widget.Button) {
-        setOnTouchListener { view, event ->
-            val inside = event.x in 0f..view.width.toFloat() && event.y in 0f..view.height.toFloat()
-            if (event.action == MotionEvent.ACTION_UP && inside && view.isEnabled && HapticsGate.enabled) {
-                view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
-            }
-            false
-        }
-    } else if (this is android.view.ViewGroup) {
-        for (index in 0 until childCount) getChildAt(index).clickOnButtons()
-    }
-}

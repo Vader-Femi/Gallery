@@ -485,8 +485,6 @@
     <string name="editor_replace_confirm">Dochie</string>
     <string name="trim_title">Dezie vidio</string>
     <string name="trim_close">Mechie ihe ndezi</string>
-    <string name="trim_play">Kpọọ</string>
-    <string name="trim_pause">Kwụsị</string>
     <string name="trim_save">Chekwaa kọpị</string>
     <string name="trim_save_copy">Chekwaa kọpị</string>
     <string name="trim_speed">Ọsọ</string>
@@ -560,6 +558,17 @@
     <string name="player_unlock">Mepee</string>
     <string name="player_locked_hint">Akpọchiri njikwa. Kpatụ Mepee iji jiri ihe ọkpụkpọ.</string>
     <string name="player_rotate">Tụgharịa ihuenyo</string>
+    <string name="player_rewind">Laghachi azụ sekọnd 10</string>
+    <string name="player_forward">Gaa ihu sekọnd 10</string>
+    <string name="player_speed">Ọsọ nke ịkpọ</string>
+    <string name="player_audio_track">Ụzọ olu</string>
+    <string name="player_subtitles">Ihe odide okwu</string>
+    <string name="player_subtitles_off">Gbanyụọ</string>
+    <string name="player_repeat_on">Megharịa gbanyere</string>
+    <string name="player_repeat_off">Megharịa gbanyụrụ</string>
+    <string name="player_seek_bar">Ogwe ịchọ</string>
+    <string name="player_position_of">%1$s site na %2$s</string>
+    <string name="player_track_unknown">Ụzọ %1$d</string>
 
     <string name="search_filter_photos">Foto</string>
     <string name="search_filter_last_30_days">Ụbọchị 30 gara aga</string>

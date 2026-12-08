@@ -485,8 +485,6 @@
     <string name="editor_replace_confirm">Rọ́pò</string>
     <string name="trim_title">Ṣàtúnṣe fídíò</string>
     <string name="trim_close">Pa olùṣàtúnṣe mọ́</string>
-    <string name="trim_play">Ṣeré</string>
-    <string name="trim_pause">Dúró</string>
     <string name="trim_save">Fi ẹ̀dà pamọ́</string>
     <string name="trim_save_copy">Fi ẹ̀dà pamọ́</string>
     <string name="trim_speed">Ìyára</string>
@@ -560,6 +558,17 @@
     <string name="player_unlock">Ṣí i</string>
     <string name="player_locked_hint">Àwọn bọ́tìnì ti di títì. Tẹ Ṣí i láti lo agbóhùn-fídíò.</string>
     <string name="player_rotate">Yi ojú fídíò padà</string>
+    <string name="player_rewind">Pada sẹhin iṣẹju-aaya 10</string>
+    <string name="player_forward">Lọ siwaju iṣẹju-aaya 10</string>
+    <string name="player_speed">Iyara ṣiṣe</string>
+    <string name="player_audio_track">Ohun orin ohun</string>
+    <string name="player_subtitles">Awọn atunkọ</string>
+    <string name="player_subtitles_off">Pa</string>
+    <string name="player_repeat_on">Atunṣe wa lori</string>
+    <string name="player_repeat_off">Atunṣe wa ni pipa</string>
+    <string name="player_seek_bar">Ọpa wiwa</string>
+    <string name="player_position_of">%1$s ninu %2$s</string>
+    <string name="player_track_unknown">Orin %1$d</string>
 
     <string name="search_filter_photos">Àwọn fọ́tò</string>
     <string name="search_filter_last_30_days">Ọjọ́ 30 sẹ́yìn</string>

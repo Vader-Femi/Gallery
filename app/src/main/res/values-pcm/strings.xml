@@ -485,8 +485,6 @@
     <string name="editor_replace_confirm">Change am</string>
     <string name="trim_title">Edit video</string>
     <string name="trim_close">Close video editor</string>
-    <string name="trim_play">Play</string>
-    <string name="trim_pause">Pause</string>
     <string name="trim_save">Save copy</string>
     <string name="trim_save_copy">Save copy</string>
     <string name="trim_speed">Speed</string>
@@ -560,6 +558,17 @@
     <string name="player_unlock">Unlock</string>
     <string name="player_locked_hint">Controls don lock. Tap Unlock to use player.</string>
     <string name="player_rotate">Rotate screen</string>
+    <string name="player_rewind">Go back 10 seconds</string>
+    <string name="player_forward">Go front 10 seconds</string>
+    <string name="player_speed">Play speed</string>
+    <string name="player_audio_track">Audio track</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_repeat_on">Repeat dey on</string>
+    <string name="player_repeat_off">Repeat dey off</string>
+    <string name="player_seek_bar">Seek bar</string>
+    <string name="player_position_of">%1$s for %2$s</string>
+    <string name="player_track_unknown">Track %1$d</string>
 
     <string name="search_filter_photos">Photos</string>
     <string name="search_filter_last_30_days">Last 30 days</string>

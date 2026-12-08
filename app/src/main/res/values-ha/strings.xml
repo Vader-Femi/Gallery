@@ -485,8 +485,6 @@
     <string name="editor_replace_confirm">Maye</string>
     <string name="trim_title">Gyara bidiyo</string>
     <string name="trim_close">Rufe mai gyara</string>
-    <string name="trim_play">Kunna</string>
-    <string name="trim_pause">Dakata</string>
     <string name="trim_save">Ajiye kwafi</string>
     <string name="trim_save_copy">Ajiye kwafi</string>
     <string name="trim_speed">Sauri</string>
@@ -561,6 +559,17 @@
     <string name="player_unlock">Bude</string>
     <string name="player_locked_hint">An kulle sarrafawa. Danna Bude don amfani da na\'ura.</string>
     <string name="player_rotate">Juya allon</string>
+    <string name="player_rewind">Koma da dakika 10</string>
+    <string name="player_forward">Ci gaba da dakika 10</string>
+    <string name="player_speed">Gudun sake kunnawa</string>
+    <string name="player_audio_track">Waƙar sauti</string>
+    <string name="player_subtitles">Rubutun fassara</string>
+    <string name="player_subtitles_off">A kashe</string>
+    <string name="player_repeat_on">Maimaitawa a kunne</string>
+    <string name="player_repeat_off">Maimaitawa a kashe</string>
+    <string name="player_seek_bar">Sandar zuwa</string>
+    <string name="player_position_of">%1$s cikin %2$s</string>
+    <string name="player_track_unknown">Waƙa %1$d</string>
 
     <string name="search_filter_photos">Hotuna</string>
     <string name="search_filter_last_30_days">Kwanaki 30 da suka gabata</string>

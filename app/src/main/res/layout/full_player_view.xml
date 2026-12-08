@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The full-screen video player. Its controls are Compose, over this view (PlayerControls.kt), so the controller is
+    turned off here, which also means the player's own controller layout is never inflated. The surface is a surface
+    view, as it was when the view was made in code.
+-->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:resize_mode="fit"
+    app:surface_type="surface_view"
+    app:use_controller="false" />
