@@ -112,7 +112,11 @@ class VideoPlaybackService : MediaSessionService() {
                 } catch (_: Exception) {}
             }
             stoppedPlayer?.release()
-            stoppedSession?.release()
+            // Only a session handed over together with its player (sound-only playback) is released here. The one a
+            // screen still holds (picture-in-picture, or a video that is paused in the background) is the screen's:
+            // releasing it here left the screen with a dead session, and the next picture-in-picture crashed in
+            // addSession ("session is already released").
+            if (stoppedPlayer != null) stoppedSession?.release()
         }
     }
 
@@ -135,10 +139,33 @@ class VideoPlaybackService : MediaSessionService() {
         if (isSessionAdded(session)) removeSession(session)
         if (activeSession === session) activeSession = null
         if (retainedPlayer === session.player) {
+            // Sound-only playback was handed to this service together with its player: both are ours to release.
             retainedPlayer = null
             runCatching { session.player.release() }
+            session.release()
+        } else {
+            // A session that a screen made and still holds is the screen's to release (it reuses it, and releases it
+            // when it goes). Stopping here means the video stops, not that its session dies.
+            runCatching { session.player.pause() }
         }
-        session.release()
+    }
+
+    /**
+     * Starts showing [session]; false when it cannot be served because it is already released (its screen is gone), in
+     * which case it is forgotten.
+     */
+    private fun serve(session: MediaSession): Boolean {
+        if (served != null && served !== session) releaseServed()
+        return try {
+            if (!isSessionAdded(session)) addSession(session)
+            session.player.removeListener(playerListener)
+            session.player.addListener(playerListener)
+            served = session
+            true
+        } catch (_: IllegalArgumentException) {
+            if (activeSession === session) activeSession = null
+            false
+        }
     }
 
     /** The one way playback ends here: ended, stopped from the notification, task removed. */
@@ -172,14 +199,7 @@ class VideoPlaybackService : MediaSessionService() {
         when (intent?.action) {
             ACTION_START_FOREGROUND -> {
                 val session = activeSession
-                if (session != null) {
-                    if (served != null && served !== session) releaseServed()
-                    served = session
-                    session.player.removeListener(playerListener)
-                    session.player.addListener(playerListener)
-                    if (!isSessionAdded(session)) {
-                        addSession(session)
-                    }
+                if (session != null && serve(session)) {
                     startForegroundWithNotification(session)
                 } else {
                     // Fallback shutdown notification so startForegroundService contract is never violated
