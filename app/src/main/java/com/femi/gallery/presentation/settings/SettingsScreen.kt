@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -92,6 +93,7 @@ import com.femi.gallery.core.haptics.HapticsGate
 import com.femi.gallery.R
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
+import com.femi.gallery.domain.player.ResumeMode
 import com.femi.gallery.domain.scan.IndexingLiveState
 import com.femi.gallery.domain.scan.IndexingPolicy
 import com.femi.gallery.domain.scan.IndexingResumeMode
@@ -154,6 +156,13 @@ private val sortOptions = listOf(
     SortOption(AlbumSortOption.Recency, R.string.settings_album_sort_recency),
     SortOption(AlbumSortOption.Name, R.string.settings_album_sort_name),
     SortOption(AlbumSortOption.Count, R.string.settings_album_sort_count),
+)
+
+/** The choices of the "Resume playback" setting, in the order they are shown. */
+private val resumeOptions = listOf(
+    ResumeMode.Ask to R.string.settings_resume_ask,
+    ResumeMode.Continue to R.string.settings_resume_continue,
+    ResumeMode.StartOver to R.string.settings_resume_start_over,
 )
 
 private data class IndexingScheduleOption(
@@ -288,6 +297,7 @@ fun SettingsScreen(
     var showEraseFaces by remember { mutableStateOf(false) }
 
     val currentSortOption by viewModel.albumSortOption.collectAsStateWithLifecycle()
+    val videoResumeMode by viewModel.videoResumeMode.collectAsStateWithLifecycle()
 
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     var showHideAlbumsDialog by remember { mutableStateOf(false) }
@@ -521,6 +531,32 @@ fun SettingsScreen(
                         checked = muteEnabled,
                         onCheckedChange = { viewModel.setMuteVideos(it) },
                     )
+
+                    // Resume Playback Setting Card: what opening a video that was not finished does
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        tonalElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            SettingCardHeader(
+                                icon = Icons.Outlined.History,
+                                title = stringResource(R.string.settings_resume_title),
+                                summary = stringResource(R.string.settings_resume_summary),
+                            )
+                            ExpressiveToggleGroup(
+                                options = resumeOptions.map { stringResource(it.second) },
+                                selectedIndex = resumeOptions.indexOfFirst { it.first == videoResumeMode }.coerceAtLeast(0),
+                                onSelect = { index -> viewModel.setVideoResumeMode(resumeOptions[index].first) },
+                            )
+                        }
+                    }
                 }
             }
 

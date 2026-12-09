@@ -569,6 +569,17 @@
     <string name="player_seek_bar">Ọpa wiwa</string>
     <string name="player_position_of">%1$s ninu %2$s</string>
     <string name="player_track_unknown">Orin %1$d</string>
+    <string name="settings_resume_title">Tẹsiwaju wiwo</string>
+    <string name="settings_resume_summary">Ohun ti a o ṣe nigbati o ṣii fidio ti o ko ti wo tán</string>
+    <string name="settings_resume_ask">Beere lọwọ mi</string>
+    <string name="settings_resume_continue">Tẹsiwaju</string>
+    <string name="settings_resume_start_over">Bẹrẹ lati ibẹrẹ</string>
+    <string name="resume_dialog_title">Tẹsiwaju wiwo?</string>
+    <string name="resume_dialog_body">O duro ni %1$s.</string>
+    <string name="resume_continue">Tẹsiwaju</string>
+    <string name="resume_start_over">Bẹrẹ lati ibẹrẹ</string>
+    <string name="resume_dont_ask">Maṣe beere lẹẹkansi</string>
+    <string name="resume_remembered_toast">A ti fi pamọ. O le yi i pada ninu Eto labẹ Fidio.</string>
 
     <string name="search_filter_photos">Àwọn fọ́tò</string>
     <string name="search_filter_last_30_days">Ọjọ́ 30 sẹ́yìn</string>

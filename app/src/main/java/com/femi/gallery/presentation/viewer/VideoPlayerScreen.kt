@@ -76,6 +76,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -131,6 +132,9 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 
+/** How often the position is reported while the video plays. */
+private const val ProgressReportMs = 5_000L
+
 private const val PIP_ACTION_PLAY_PAUSE = "com.femi.gallery.action.PIP_PLAY_PAUSE"
 
 private data class SwipeSeekInfo(
@@ -170,6 +174,11 @@ fun FullVideoPlayer(
      * and whose names must not show on the lock screen.
      */
     allowBackground: Boolean = true,
+    /**
+     * Where the video is, for "continue where you left off": every few seconds while it plays, when it pauses and as
+     * the player goes. Null for a video that is not to be remembered (a file opened from another app).
+     */
+    onProgress: ((positionMs: Long, durationMs: Long) -> Unit)? = null,
     /** Something to show at the right end of the top bar, such as a button. */
     trailing: @Composable () -> Unit = {},
 ) {
@@ -393,6 +402,24 @@ fun FullVideoPlayer(
 
     val controlsShown = controlsVisible && !isLocked && !isInPip
     val ui = rememberPlayerUiState(player, active = controlsShown, scrubbing = scrubbing)
+
+    // Where the video is, for "continue where you left off".
+    val currentOnProgress by rememberUpdatedState(onProgress)
+    val reportProgress: () -> Unit = {
+        val report = currentOnProgress
+        val duration = player.duration
+        if (report != null && duration != C.TIME_UNSET) report(player.currentPosition, duration)
+    }
+    LaunchedEffect(player, isPlaying) {
+        if (isPlaying) {
+            while (true) {
+                delay(ProgressReportMs)
+                reportProgress()
+            }
+        } else if (player.currentPosition > 0L) {
+            reportProgress()
+        }
+    }
     val anySheetOpen = speedSheetOpen || audioSheetOpen || subtitleSheetOpen
     // The controls go away by themselves after a few seconds without a touch, while the video plays.
     LaunchedEffect(controlsShown, isPlaying, scrubbing, anySheetOpen, interactionTick) {
@@ -447,6 +474,8 @@ fun FullVideoPlayer(
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
+            // Last, while the player is still there: where the video stopped.
+            runCatching { reportProgress() }
             if (!isSwitchedToAudio) {
                 player.release()
             }

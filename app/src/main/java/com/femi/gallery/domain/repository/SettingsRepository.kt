@@ -3,6 +3,7 @@ package com.femi.gallery.domain.repository
 import com.femi.gallery.domain.clip.ClipNormalization
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.domain.model.SlideshowSpeed
+import com.femi.gallery.domain.player.ResumeMode
 import com.femi.gallery.domain.scan.IndexingResumeMode
 import com.femi.gallery.domain.scan.IndexingSchedule
 import com.femi.gallery.presentation.pictures.TimelineZoom
@@ -18,6 +19,9 @@ interface SettingsRepository {
     val indexingResumeMode: Flow<IndexingResumeMode>
     val indexingResumeAtMillis: Flow<Long?>
     val slideshowSpeed: Flow<SlideshowSpeed>
+
+    /** What opening a video that was not finished does (ask, continue, start over). */
+    val videoResumeMode: Flow<ResumeMode>
     val slideshowShuffle: Flow<Boolean>
     val slideshowMusicEnabled: Flow<Boolean>
     val slideshowMusicTrack: Flow<com.femi.gallery.domain.model.SlideshowMusicTrack>
@@ -43,6 +47,8 @@ interface SettingsRepository {
     suspend fun setIndexingResumeMode(mode: IndexingResumeMode)
     suspend fun resumeIndexingIfExpired(nowMillis: Long = System.currentTimeMillis()): Boolean
     suspend fun setSlideshowSpeed(speed: SlideshowSpeed)
+
+    suspend fun setVideoResumeMode(mode: ResumeMode)
     suspend fun setSlideshowShuffle(enabled: Boolean)
     suspend fun setSlideshowMusicEnabled(enabled: Boolean)
     suspend fun setSlideshowMusicTrack(track: com.femi.gallery.domain.model.SlideshowMusicTrack)

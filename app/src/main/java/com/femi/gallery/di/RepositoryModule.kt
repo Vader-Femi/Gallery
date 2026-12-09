@@ -46,6 +46,8 @@ import com.femi.gallery.domain.repository.TextRecognizer
 import com.femi.gallery.domain.repository.TextStore
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.data.repository.SettingsRepositoryImpl
+import com.femi.gallery.data.repository.VideoResumeRepositoryImpl
+import com.femi.gallery.domain.repository.VideoResumeRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -60,6 +62,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    abstract fun bindVideoResumeRepository(impl: VideoResumeRepositoryImpl): VideoResumeRepository
 
     @Binds
     abstract fun bindEditRepository(impl: BitmapEditor): EditRepository

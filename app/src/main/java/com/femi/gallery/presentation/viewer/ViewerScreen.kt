@@ -148,6 +148,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import com.femi.gallery.domain.player.ResumeDecision
 
 private const val Tag = "Viewer"
 private const val ThumbnailRequestSize = 512
@@ -307,10 +308,25 @@ private fun ViewerContent(
             // The full-screen player (the Play action). It opens above the viewer and carries on from where the small one was.
             var fullPlayerUri by rememberSaveable { mutableStateOf<String?>(null) }
             var fullPlayerStartMs by rememberSaveable { mutableLongStateOf(0L) }
+            // A video that was not finished may ask whether to carry on from where it stopped first.
+            var resumePromptUri by rememberSaveable { mutableStateOf<String?>(null) }
+            var resumePromptSavedMs by rememberSaveable { mutableLongStateOf(0L) }
             val playFull: (String) -> Unit = { uri ->
-                fullPlayerStartMs = currentPositionMs
+                val watchedMs = currentPositionMs
                 activePlayer?.pause()
-                fullPlayerUri = uri
+                scope.launch {
+                    when (val decision = viewModel.resumeDecision(uri, watchedMs)) {
+                        is ResumeDecision.Play -> {
+                            fullPlayerStartMs = decision.startMs
+                            fullPlayerUri = uri
+                        }
+                        is ResumeDecision.Ask -> {
+                            fullPlayerStartMs = decision.startMs
+                            resumePromptSavedMs = decision.savedMs
+                            resumePromptUri = uri
+                        }
+                    }
+                }
             }
 
             DisposableEffect(activeVideoUri) {
@@ -724,10 +740,25 @@ private fun ViewerContent(
                 }
             }
 
+            resumePromptUri?.let { uri ->
+                ResumeDialog(
+                    savedMs = resumePromptSavedMs,
+                    onChoose = { continueFromSaved, dontAskAgain ->
+                        viewModel.answerResume(continueFromSaved, dontAskAgain)
+                        if (dontAskAgain) Toast.makeText(context, R.string.resume_remembered_toast, Toast.LENGTH_LONG).show()
+                        fullPlayerStartMs = if (continueFromSaved) resumePromptSavedMs else 0L
+                        fullPlayerUri = uri
+                        resumePromptUri = null
+                    },
+                    onDismiss = { resumePromptUri = null },
+                )
+            }
+
             fullPlayerUri?.let { uri ->
                 FullVideoPlayer(
                     uri = uri,
                     startPositionMs = fullPlayerStartMs,
+                    onProgress = { position, duration -> viewModel.saveVideoProgress(uri, position, duration) },
                     // Nothing from the Locked folder plays on after the folder re-locks, or shows on the lock screen.
                     allowBackground = !viewModel.isLocked,
                     onClose = {

@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 @HiltViewModel
 class ViewerViewModel @Inject constructor(
@@ -44,6 +45,7 @@ class ViewerViewModel @Inject constructor(
     private val revertOriginalUseCase: RevertOriginalUseCase,
     private val getMotionPhoto: com.femi.gallery.domain.usecase.GetMotionPhotoUseCase,
     private val settingsRepository: SettingsRepository,
+    private val videoResume: com.femi.gallery.domain.repository.VideoResumeRepository,
     selectionFactory: MediaSelectionControllerFactory,
     val lockSession: LockSession,
 ) : ViewModel() {
@@ -56,6 +58,29 @@ class ViewerViewModel @Inject constructor(
 
     val playAudioInBackground: StateFlow<Boolean> = settingsRepository.playAudioInBackground
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
+     * What opening the full-screen player on [uri] should do: just play (from [startMs], or from where it stopped when
+     * the setting says to carry on), or ask. Nothing from the Locked folder is ever remembered or offered.
+     */
+    suspend fun resumeDecision(uri: String, startMs: Long): com.femi.gallery.domain.player.ResumeDecision {
+        if (isLocked) return com.femi.gallery.domain.player.ResumeDecision.Play(startMs)
+        val saved = videoResume.saved(uri)
+        val mode = settingsRepository.videoResumeMode.first()
+        return com.femi.gallery.domain.player.ResumePolicy.decide(mode, saved, startMs)
+    }
+
+    /** The answer to the "continue or start over" question; with [dontAskAgain] it becomes the setting. */
+    fun answerResume(continueFromSaved: Boolean, dontAskAgain: Boolean) {
+        if (!dontAskAgain) return
+        val mode = if (continueFromSaved) com.femi.gallery.domain.player.ResumeMode.Continue else com.femi.gallery.domain.player.ResumeMode.StartOver
+        viewModelScope.launch { settingsRepository.setVideoResumeMode(mode) }
+    }
+
+    /** The player says where the video is. Nothing from the Locked folder is remembered. */
+    fun saveVideoProgress(uri: String, positionMs: Long, durationMs: Long) {
+        if (!isLocked) videoResume.report(uri, positionMs, durationMs)
+    }
 
     /** Position of the tapped item in the full, newest-first media list, as the grid had it. */
     val startIndex: Int = savedStateHandle.get<Int>(INDEX_ARG) ?: 0

@@ -14,6 +14,7 @@ import com.femi.gallery.domain.clip.ClipNormalization
 import com.femi.gallery.domain.mirror.AlbumSortOption
 import com.femi.gallery.domain.model.SlideshowMusicTrack
 import com.femi.gallery.domain.model.SlideshowSpeed
+import com.femi.gallery.domain.player.ResumeMode
 import com.femi.gallery.domain.repository.SemanticSearchStrictness
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.scan.IndexingPolicy
@@ -60,6 +61,7 @@ class SettingsRepositoryImpl @Inject constructor(
         private val KEY_INDEXING_RESUME_MODE = stringPreferencesKey("indexing_resume_mode")
         private val KEY_INDEXING_RESUME_AT = longPreferencesKey("indexing_resume_at_millis")
         private val KEY_SLIDESHOW_SPEED = stringPreferencesKey("slideshow_speed")
+        private val KEY_VIDEO_RESUME_MODE = stringPreferencesKey("video_resume_mode")
         private val KEY_SLIDESHOW_SHUFFLE = booleanPreferencesKey("slideshow_shuffle")
         private val KEY_SLIDESHOW_MUSIC_ENABLED = booleanPreferencesKey("slideshow_music_enabled")
         private val KEY_SLIDESHOW_MUSIC_TRACK = stringPreferencesKey("slideshow_music_track")
@@ -204,6 +206,11 @@ class SettingsRepositoryImpl @Inject constructor(
     override val slideshowSpeed: Flow<SlideshowSpeed> = dataStore.data.map {
         val name = it[KEY_SLIDESHOW_SPEED] ?: SlideshowSpeed.Default.name
         try { SlideshowSpeed.valueOf(name) } catch (_: Exception) { SlideshowSpeed.Default }
+    }.distinctUntilChanged()
+
+    override val videoResumeMode: Flow<ResumeMode> = dataStore.data.map {
+        val name = it[KEY_VIDEO_RESUME_MODE] ?: ResumeMode.Ask.name
+        try { ResumeMode.valueOf(name) } catch (_: Exception) { ResumeMode.Ask }
     }.distinctUntilChanged()
 
     override val slideshowShuffle: Flow<Boolean> = dataStore.data.map {
@@ -351,6 +358,10 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setSlideshowSpeed(speed: SlideshowSpeed) {
         dataStore.edit { it[KEY_SLIDESHOW_SPEED] = speed.name }
+    }
+
+    override suspend fun setVideoResumeMode(mode: ResumeMode) {
+        dataStore.edit { it[KEY_VIDEO_RESUME_MODE] = mode.name }
     }
 
     override suspend fun setSlideshowShuffle(enabled: Boolean) {

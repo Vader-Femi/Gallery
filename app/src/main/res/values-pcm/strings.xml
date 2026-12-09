@@ -569,6 +569,17 @@
     <string name="player_seek_bar">Seek bar</string>
     <string name="player_position_of">%1$s for %2$s</string>
     <string name="player_track_unknown">Track %1$d</string>
+    <string name="settings_resume_title">Resume play</string>
+    <string name="settings_resume_summary">Wetin go happen when you open video wey you neva finish</string>
+    <string name="settings_resume_ask">Ask me</string>
+    <string name="settings_resume_continue">Continue</string>
+    <string name="settings_resume_start_over">Start from beginning</string>
+    <string name="resume_dialog_title">Continue to watch?</string>
+    <string name="resume_dialog_body">You stop for %1$s.</string>
+    <string name="resume_continue">Continue</string>
+    <string name="resume_start_over">Start from beginning</string>
+    <string name="resume_dont_ask">No ask me again</string>
+    <string name="resume_remembered_toast">Don save am. You fit change am for Settings under Video.</string>
 
     <string name="search_filter_photos">Photos</string>
     <string name="search_filter_last_30_days">Last 30 days</string>

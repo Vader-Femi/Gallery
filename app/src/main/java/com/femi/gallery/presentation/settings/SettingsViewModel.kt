@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.femi.gallery.data.work.BackgroundScanRunner
 import com.femi.gallery.data.work.BackgroundScans
 import com.femi.gallery.domain.mirror.AlbumSortOption
+import com.femi.gallery.domain.player.ResumeMode
 import com.femi.gallery.domain.model.Album
 import com.femi.gallery.domain.repository.SettingsRepository
 import com.femi.gallery.domain.scan.IndexingPolicy
@@ -93,6 +94,9 @@ class SettingsViewModel @Inject constructor(
 
     val semanticSearchStrictness: StateFlow<com.femi.gallery.domain.repository.SemanticSearchStrictness> = settingsRepository.semanticSearchStrictness
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.femi.gallery.domain.repository.SemanticSearchStrictness.Normal)
+
+    val videoResumeMode: StateFlow<ResumeMode> = settingsRepository.videoResumeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ResumeMode.Ask)
 
     val albumSortOption: StateFlow<AlbumSortOption> = settingsRepository.albumSortOption
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlbumSortOption.Name)
@@ -198,6 +202,12 @@ class SettingsViewModel @Inject constructor(
     fun setSemanticSearchStrictness(strictness: com.femi.gallery.domain.repository.SemanticSearchStrictness) {
         viewModelScope.launch {
             settingsRepository.setSemanticSearchStrictness(strictness)
+        }
+    }
+
+    fun setVideoResumeMode(mode: ResumeMode) {
+        viewModelScope.launch {
+            settingsRepository.setVideoResumeMode(mode)
         }
     }
 

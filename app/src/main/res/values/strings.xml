@@ -572,6 +572,17 @@
     <string name="player_seek_bar">Seek bar</string>
     <string name="player_position_of">%1$s of %2$s</string>
     <string name="player_track_unknown">Track %1$d</string>
+    <string name="settings_resume_title">Resume playback</string>
+    <string name="settings_resume_summary">What to do when you open a video you have not finished</string>
+    <string name="settings_resume_ask">Ask me</string>
+    <string name="settings_resume_continue">Continue</string>
+    <string name="settings_resume_start_over">Start over</string>
+    <string name="resume_dialog_title">Continue watching?</string>
+    <string name="resume_dialog_body">You stopped at %1$s.</string>
+    <string name="resume_continue">Continue</string>
+    <string name="resume_start_over">Start over</string>
+    <string name="resume_dont_ask">Don\'t ask again</string>
+    <string name="resume_remembered_toast">Saved. You can change this in Settings under Video.</string>
 
     <string name="search_filter_photos">Photos</string>
     <string name="search_filter_last_30_days">Last 30 days</string>

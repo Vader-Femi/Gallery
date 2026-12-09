@@ -570,6 +570,17 @@
     <string name="player_seek_bar">Sandar zuwa</string>
     <string name="player_position_of">%1$s cikin %2$s</string>
     <string name="player_track_unknown">Waƙa %1$d</string>
+    <string name="settings_resume_title">Ci gaba da kallo</string>
+    <string name="settings_resume_summary">Abin da za a yi idan ka buɗe bidiyon da ba ka gama kallo ba</string>
+    <string name="settings_resume_ask">Tambaye ni</string>
+    <string name="settings_resume_continue">Ci gaba</string>
+    <string name="settings_resume_start_over">Fara daga farko</string>
+    <string name="resume_dialog_title">Ci gaba da kallo?</string>
+    <string name="resume_dialog_body">Ka tsaya a %1$s.</string>
+    <string name="resume_continue">Ci gaba</string>
+    <string name="resume_start_over">Fara daga farko</string>
+    <string name="resume_dont_ask">Kada ka sake tambaya</string>
+    <string name="resume_remembered_toast">An adana. Za ka iya canza shi a Saituna a ƙarƙashin Bidiyo.</string>
 
     <string name="search_filter_photos">Hotuna</string>
     <string name="search_filter_last_30_days">Kwanaki 30 da suka gabata</string>
