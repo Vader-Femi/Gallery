@@ -130,15 +130,45 @@ internal fun SwipeSeekHud(targetMs: Long, deltaMs: Long, durationMs: Long, modif
     }
 }
 
-/** While a vertical swipe changes the volume: a speaker icon, a bar of the level and the percent. */
+/** A thin rounded bar that fills upward to [fraction]: the volume bar, standing up like the swipe that sets it. */
+@Composable
+private fun VerticalHudBar(fraction: Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .width(10.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(fraction.coerceIn(0f, 1f))
+                .clip(RoundedCornerShape(percent = 50))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
+/**
+ * While a vertical swipe changes the volume: a tall card, as the swipe is tall: the percent on top, a bar that fills
+ * upward, and the speaker icon (off, low or high) at the bottom. It sits at the edge of the screen, centred up and down.
+ */
 @Composable
 internal fun SwipeVolumeHud(volume: Int, maxVolume: Int, modifier: Modifier = Modifier) {
     HudCard(modifier) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(
+                text = "${VolumeMath.percent(volume, maxVolume)}%",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(48.dp),
+            )
+            VerticalHudBar(fraction = VolumeMath.fraction(volume, maxVolume), modifier = Modifier.height(160.dp))
             IconDisc(
                 icon = when (VolumeMath.level(volume, maxVolume)) {
                     VolumeMath.Level.Off -> Icons.AutoMirrored.Outlined.VolumeOff
@@ -147,13 +177,6 @@ internal fun SwipeVolumeHud(volume: Int, maxVolume: Int, modifier: Modifier = Mo
                 },
                 container = MaterialTheme.colorScheme.primaryContainer,
                 content = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            HudBar(fraction = VolumeMath.fraction(volume, maxVolume), modifier = Modifier.width(140.dp))
-            Text(
-                text = "${VolumeMath.percent(volume, maxVolume)}%",
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(48.dp),
             )
         }
     }

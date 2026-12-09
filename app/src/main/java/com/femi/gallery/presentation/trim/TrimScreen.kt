@@ -25,7 +25,8 @@ import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -354,13 +355,20 @@ fun TrimScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExportProgress(percent: Int, onCancel: () -> Unit) {
+    // The percent comes in jumps; the wave follows it smoothly.
+    val progress by animateFloatAsState(
+        targetValue = percent / 100f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "export progress",
+    )
     ExpressiveAlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.trim_exporting, percent)) },
         text = {
-            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+            LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = { ExpressiveDialogButton(onClick = onCancel) { Text(stringResource(R.string.picker_cancel)) } },
     )

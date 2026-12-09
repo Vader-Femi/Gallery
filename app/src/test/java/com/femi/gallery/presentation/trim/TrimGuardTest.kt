@@ -84,4 +84,12 @@ class TrimGuardTest {
         assertTrue("the nav host connects it to the viewer", nav.substringAfter("composable<GalleryRoutes.Trim>").contains("onReady = viewerSession::finishHandOverToEditor"))
         assertTrue("the grid keeps counting the viewer as showing while trimming", app.contains("hasRoute<GalleryRoutes.Trim>()"))
     }
+
+    @Test
+    fun theExportProgressIsTheWavyIndicatorFollowingThePercentSmoothly() {
+        val export = screen.substringAfter("private fun ExportProgress(").substringBefore("private fun failureMessage")
+        assertTrue("the expressive wavy indicator", export.contains("LinearWavyProgressIndicator("))
+        assertFalse("not the plain linear one", Regex("""(^|[^A-Za-z])LinearProgressIndicator\(""").containsMatchIn(screen))
+        assertTrue("the wave follows the percent on a spring, not in jumps", export.contains("animateFloatAsState("))
+    }
 }

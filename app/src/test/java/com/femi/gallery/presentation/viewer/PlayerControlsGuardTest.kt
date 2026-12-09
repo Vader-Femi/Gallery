@@ -117,4 +117,13 @@ class PlayerControlsGuardTest {
         }
         assertTrue("the notices have an error form", overlays.contains("errorContainer"))
     }
+
+    @Test
+    fun theVolumeDisplayStandsUpLikeTheSwipeThatSetsIt() {
+        val volume = overlays.substringAfter("internal fun SwipeVolumeHud(").substringBefore("/** The way out of the locked state")
+        assertTrue("the volume bar is vertical", overlays.contains("VerticalHudBar(") && volume.contains("VerticalHudBar("))
+        assertTrue("the card is a column, not a row", volume.contains("Column(") && !volume.contains("Row("))
+        val use = player.substringAfter("visible = swipeVolumeInfo != null").substringBefore("SwipeVolumeHud(")
+        assertTrue("and it sits at the side, centred up and down", use.contains("Alignment.CenterEnd"))
+    }
 }

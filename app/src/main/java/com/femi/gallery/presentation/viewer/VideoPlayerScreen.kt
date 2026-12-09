@@ -128,6 +128,8 @@ import com.femi.gallery.domain.player.RepeatToggle
 import com.femi.gallery.ui.theme.AlwaysDarkTheme
 import androidx.compose.animation.scaleIn
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 
 private const val PIP_ACTION_PLAY_PAUSE = "com.femi.gallery.action.PIP_PLAY_PAUSE"
 
@@ -766,9 +768,12 @@ fun FullVideoPlayer(
             }
             AnimatedVisibility(
                 visible = swipeVolumeInfo != null && !isInPip,
-                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.9f),
-                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                modifier = Modifier.align(Alignment.Center),
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + slideInHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
+                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + slideOutHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                    .padding(end = 20.dp),
             ) {
                 swipeVolumeInfo?.let { (volume, maxVolume) -> SwipeVolumeHud(volume, maxVolume) }
             }
