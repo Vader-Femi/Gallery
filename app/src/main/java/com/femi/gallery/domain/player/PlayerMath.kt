@@ -17,6 +17,34 @@ object PlayerTime {
     }
 }
 
+/** The small texts of the swipe-to-seek display. */
+object SwipeText {
+    /** How far a swipe has moved the position, in whole seconds: "+12s", "-5s", "0s". */
+    fun delta(deltaMs: Long): String {
+        val seconds = deltaMs / 1000
+        return if (seconds > 0) "+${seconds}s" else "${seconds}s"
+    }
+}
+
+/** The volume as the swipe-to-change-volume display shows it. */
+object VolumeMath {
+    enum class Level { Off, Low, High }
+
+    /** The volume in percent, 0 to 100 (0 while the maximum is not known). */
+    fun percent(volume: Int, maxVolume: Int): Int =
+        if (maxVolume <= 0) 0 else (volume * 100 / maxVolume).coerceIn(0, 100)
+
+    /** How far the volume bar is filled, 0 to 1. */
+    fun fraction(volume: Int, maxVolume: Int): Float = percent(volume, maxVolume) / 100f
+
+    /** Which loudspeaker icon goes with the volume. */
+    fun level(volume: Int, maxVolume: Int): Level = when {
+        volume <= 0 -> Level.Off
+        volume < maxVolume / 2 -> Level.Low
+        else -> Level.High
+    }
+}
+
 /** The maths of the seek bar and the rewind and forward buttons. */
 object SeekMath {
     /** What the rewind and forward buttons move by. */

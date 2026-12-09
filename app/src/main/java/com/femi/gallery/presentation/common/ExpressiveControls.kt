@@ -98,9 +98,10 @@ fun ExpressivePillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tonal: Boolean = false,
+    haptic: HapticFeedbackType = HapticFeedbackType.ContextClick,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
+    val feedback = LocalHapticFeedback.current
     val containerTarget = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
         tonal -> MaterialTheme.colorScheme.secondaryContainer
@@ -116,7 +117,7 @@ fun ExpressivePillButton(
     val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            feedback.performHapticFeedback(haptic)
             onClick()
         },
         enabled = enabled,

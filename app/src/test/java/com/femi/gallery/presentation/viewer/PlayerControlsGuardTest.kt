@@ -34,6 +34,7 @@ class PlayerControlsGuardTest {
     private val panel get() = viewer("PlayerControls.kt")
     private val seekBar get() = viewer("PlayerSeekBar.kt")
     private val sheets get() = viewer("PlayerSheets.kt")
+    private val overlays get() = viewer("PlayerOverlays.kt")
 
     @Test
     fun thePlayersOwnControllerIsGoneAndNeverBuilt() {
@@ -97,5 +98,23 @@ class PlayerControlsGuardTest {
         val uses = Regex("""onClick\s*=\s*switchToBackgroundAudio""").findAll(player).count()
         assertEquals(1, uses)
         assertFalse(player.contains("allowBackground = true"))
+    }
+
+    @Test
+    fun theSwipeDisplaysTheUnlockButtonAndTheNoticesAreInTheSameDarkTonalStyle() {
+        val darkStart = player.indexOf("AlwaysDarkTheme {")
+        assertTrue(darkStart >= 0)
+        for (use in listOf("SwipeSeekHud(", "SwipeVolumeHud(", "UnlockButton(", "PlayerNotice(")) {
+            val at = player.indexOf(use)
+            assertTrue("$use must be used", at >= 0)
+            assertTrue("$use must be inside the dark theme block", at > darkStart)
+        }
+        assertFalse("no old black translucent surfaces in the screen", Regex("""Color\.(White|Black)""").containsMatchIn(player) || Regex("""Color\(0x""").containsMatchIn(player))
+        assertFalse("no hard-coded colour in the overlays", Regex("""Color\.(White|Black|Gray|DarkGray)""").containsMatchIn(overlays) || Regex("""Color\(0x""").containsMatchIn(overlays))
+        assertTrue("the unlock button is the expressive pill, with the click it always had", overlays.contains("ExpressivePillButton(") && overlays.contains("HapticFeedbackType.ToggleOff"))
+        for (plain in listOf("IconButton", "Button", "TextButton", "FilterChip", "Slider")) {
+            assertEquals("PlayerOverlays.kt uses a plain $plain", 0, Regex("""(^|[^A-Za-z])$plain\(""").findAll(overlays).count())
+        }
+        assertTrue("the notices have an error form", overlays.contains("errorContainer"))
     }
 }

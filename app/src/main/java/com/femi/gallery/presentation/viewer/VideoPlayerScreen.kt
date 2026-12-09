@@ -126,6 +126,8 @@ import com.femi.gallery.domain.player.ControlsPolicy
 import com.femi.gallery.domain.player.PlayerTime
 import com.femi.gallery.domain.player.RepeatToggle
 import com.femi.gallery.ui.theme.AlwaysDarkTheme
+import androidx.compose.animation.scaleIn
+import androidx.compose.material.icons.outlined.ErrorOutline
 
 private const val PIP_ACTION_PLAY_PAUSE = "com.femi.gallery.action.PIP_PLAY_PAUSE"
 
@@ -610,7 +612,8 @@ fun FullVideoPlayer(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            // The black behind a video is the theme's scrim colour (black), not a colour of its own.
+            .background(MaterialTheme.colorScheme.scrim),
     ) {
         AndroidView(
             modifier = Modifier
@@ -646,87 +649,6 @@ fun FullVideoPlayer(
                 it.player = null
             },
         )
-
-        // Swipe Seek HUD
-        AnimatedVisibility(
-            visible = swipeSeekInfo != null && !isInPip,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center),
-        ) {
-            swipeSeekInfo?.let { (targetMs, deltaMs, durationMs) ->
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Black.copy(alpha = 0.8f),
-                    tonalElevation = 6.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = if (deltaMs >= 0) Icons.Filled.FastForward else Icons.Filled.FastRewind,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "${PlayerTime.format(targetMs)} / ${PlayerTime.format(durationMs)}",
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "[${if (deltaMs >= 0) "+" else ""}${deltaMs / 1000}s]",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Swipe Volume HUD
-        AnimatedVisibility(
-            visible = swipeVolumeInfo != null && !isInPip,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center),
-        ) {
-            swipeVolumeInfo?.let { (volume, maxVolume) ->
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Black.copy(alpha = 0.8f),
-                    tonalElevation = 6.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                volume == 0 -> Icons.AutoMirrored.Outlined.VolumeOff
-                                volume < maxVolume / 2 -> Icons.AutoMirrored.Outlined.VolumeDown
-                                else -> Icons.AutoMirrored.Outlined.VolumeUp
-                            },
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "${if (maxVolume > 0) (volume * 100 / maxVolume) else 0}%",
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-        }
 
         // The controls are dark whatever the app theme is: they sit on a video. Over it, tonal opaque buttons and a
         // floating tonal panel, instead of a gradient.
@@ -832,96 +754,60 @@ fun FullVideoPlayer(
             if (speedSheetOpen) SpeedSheet(player = player, speed = ui.speed, onDismiss = { speedSheetOpen = false })
             if (audioSheetOpen) AudioTrackSheet(player = player, tracks = ui.tracks, onDismiss = { audioSheetOpen = false })
             if (subtitleSheetOpen) SubtitleSheet(player = player, tracks = ui.tracks, onDismiss = { subtitleSheetOpen = false })
-        }
 
-        // Floating Unlock button when controls are locked
-        AnimatedVisibility(
-            visible = isLocked && unlockButtonVisible && !isInPip,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 36.dp),
-        ) {
-            val unlockFeedback = LocalHapticFeedback.current
-            val unlockInteraction = remember { MutableInteractionSource() }
-            Surface(
-                onClick = {
-                    unlockFeedback.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                    isLocked = false
-                    unlockButtonVisible = false
-                    controlsVisible = true
-                },
-                interactionSource = unlockInteraction,
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp,
-                modifier = Modifier.springyPress(unlockInteraction),
+            // The swipe displays.
+            AnimatedVisibility(
+                visible = swipeSeekInfo != null && !isInPip,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.9f),
+                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                modifier = Modifier.align(Alignment.Center),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LockOpen,
-                        contentDescription = stringResource(R.string.player_unlock),
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.player_unlock),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                swipeSeekInfo?.let { (targetMs, deltaMs, durationMs) -> SwipeSeekHud(targetMs, deltaMs, durationMs) }
             }
-        }
-
-        if (isVideoTrackUnsupported && !failed) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = Color.Black.copy(alpha = 0.75f),
-                tonalElevation = 6.dp,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 32.dp),
+            AnimatedVisibility(
+                visible = swipeVolumeInfo != null && !isInPip,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.9f),
+                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                modifier = Modifier.align(Alignment.Center),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Headphones,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp),
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Text(
-                        text = stringResource(R.string.player_audio_only_notice),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+                swipeVolumeInfo?.let { (volume, maxVolume) -> SwipeVolumeHud(volume, maxVolume) }
             }
-        }
 
-        if (failed) {
-            Text(
-                text = stringResource(errorMessageResId ?: R.string.player_error),
-                color = Color.White,
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            // The way out when the controls are locked.
+            AnimatedVisibility(
+                visible = isLocked && unlockButtonVisible && !isInPip,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.9f),
+                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(32.dp),
-            )
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 36.dp),
+            ) {
+                UnlockButton(
+                    onUnlock = {
+                        isLocked = false
+                        unlockButtonVisible = false
+                        controlsVisible = true
+                    },
+                )
+            }
+
+            // Notices: a video that cannot be shown (the sound still plays), and a video that cannot be played.
+            if (isVideoTrackUnsupported && !failed) {
+                PlayerNotice(
+                    icon = Icons.Outlined.Headphones,
+                    text = stringResource(R.string.player_audio_only_notice),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            if (failed) {
+                PlayerNotice(
+                    icon = Icons.Outlined.ErrorOutline,
+                    text = stringResource(errorMessageResId ?: R.string.player_error),
+                    modifier = Modifier.align(Alignment.Center),
+                    error = true,
+                )
+            }
         }
     }
 }

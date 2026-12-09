@@ -87,4 +87,27 @@ class PlayerMathTest {
         assertEquals("Track 2", TrackLabel.name(null, null, english, "Track 2"))
         assertEquals("Track 2", TrackLabel.name("   ", "", english, "Track 2"))
     }
+
+    @Test
+    fun aSwipeIsShownInWholeSeconds() {
+        assertEquals("+12s", SwipeText.delta(12_400))
+        assertEquals("-5s", SwipeText.delta(-5_900))
+        assertEquals("0s", SwipeText.delta(400))
+        assertEquals("0s", SwipeText.delta(-400))
+        assertEquals("0s", SwipeText.delta(0))
+    }
+
+    @Test
+    fun theVolumeIsShownInPercentWithTheRightSpeakerIcon() {
+        assertEquals(0, VolumeMath.percent(0, 15))
+        assertEquals(40, VolumeMath.percent(6, 15))
+        assertEquals(100, VolumeMath.percent(15, 15))
+        assertEquals(100, VolumeMath.percent(20, 15))
+        assertEquals(0, VolumeMath.percent(5, 0))
+        assertEquals(0.4f, VolumeMath.fraction(6, 15), 0.0001f)
+        assertEquals(VolumeMath.Level.Off, VolumeMath.level(0, 15))
+        assertEquals(VolumeMath.Level.Low, VolumeMath.level(3, 15))
+        assertEquals(VolumeMath.Level.High, VolumeMath.level(8, 15))
+        assertEquals(VolumeMath.Level.High, VolumeMath.level(15, 15))
+    }
 }
