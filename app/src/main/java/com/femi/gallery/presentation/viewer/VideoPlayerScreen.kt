@@ -133,7 +133,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 
 /** How often the position is reported while the video plays. */
-private const val ProgressReportMs = 5_000L
+private const val ProgressReportMs = 15_000L
 
 private const val PIP_ACTION_PLAY_PAUSE = "com.femi.gallery.action.PIP_PLAY_PAUSE"
 

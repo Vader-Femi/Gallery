@@ -98,4 +98,36 @@ class ResumeTest {
         assertEquals(listOf("b"), ResumeStore.remove(entries, "a").map { it.key })
         assertEquals(entries, ResumeStore.remove(entries, "zzz"))
     }
+
+    @Test
+    fun aGalleryVideoKeyHasItsMediaId() {
+        assertEquals(123L, ResumeKeys.videoId("content://media/external/video/media/123"))
+        assertEquals(7L, ResumeKeys.videoId("content://media/external_primary/video/media/7?foo=bar"))
+        assertNull(ResumeKeys.videoId("content://media/external/images/media/123"))
+        assertNull(ResumeKeys.videoId("content://com.other.provider/video/clip.mp4"))
+        assertNull(ResumeKeys.videoId("content://media/external/video/media/abc"))
+        assertNull(ResumeKeys.videoId(""))
+    }
+
+    @Test
+    fun entriesOfVideosThatAreGoneAreDroppedAndUnknownKeysAreLeftAlone() {
+        val entries = listOf(
+            ResumeEntry("content://media/external/video/media/1", 10_000, 1),
+            ResumeEntry("content://media/external/video/media/2", 20_000, 2),
+            ResumeEntry("something else", 30_000, 3),
+        )
+        val kept = ResumeStore.withoutDeleted(entries, existingIds = setOf(2L))
+        assertEquals(listOf("content://media/external/video/media/2", "something else"), kept.map { it.key })
+        assertEquals(entries, ResumeStore.withoutDeleted(entries, setOf(1L, 2L, 3L)))
+    }
+
+    @Test
+    fun aPositionThatBarelyMovedIsNotWrittenAgain() {
+        assertTrue(ResumeStore.isSignificantChange(null, 40_000))
+        assertTrue(ResumeStore.isSignificantChange(40_000, 42_000))
+        assertTrue(ResumeStore.isSignificantChange(40_000, 10_000))
+        assertTrue(!ResumeStore.isSignificantChange(40_000, 41_999))
+        assertTrue(!ResumeStore.isSignificantChange(40_000, 40_000))
+        assertTrue(!ResumeStore.isSignificantChange(40_000, 38_500))
+    }
 }

@@ -33,4 +33,25 @@ object ResumeStore {
         (listOf(ResumeEntry(key, positionMs, savedAt)) + entries.filterNot { it.key == key }).take(MAX_ENTRIES)
 
     fun remove(entries: List<ResumeEntry>, key: String): List<ResumeEntry> = entries.filterNot { it.key == key }
+
+    /** A saved position is only rewritten when it moved by this much (a pause right after a save changes nothing). */
+    const val MIN_CHANGE_MS = 2_000L
+
+    /** Whether [newMs] differs enough from what is saved ([oldMs], or null for nothing) to be worth writing. */
+    fun isSignificantChange(oldMs: Long?, newMs: Long): Boolean = oldMs == null || kotlin.math.abs(newMs - oldMs) >= MIN_CHANGE_MS
+
+    /**
+     * The entries of [entries] that are still worth keeping: those whose video is in [existingIds], and those whose key
+     * is not a gallery video address at all (those are left alone rather than guessed at).
+     */
+    fun withoutDeleted(entries: List<ResumeEntry>, existingIds: Set<Long>): List<ResumeEntry> =
+        entries.filter { entry -> ResumeKeys.videoId(entry.key)?.let { it in existingIds } ?: true }
+}
+
+/** The key of a gallery video is its address, `content://media/external/video/media/<id>`. */
+object ResumeKeys {
+    private val pattern = Regex("""/video/media/(\d+)(?:[/?#].*)?$""")
+
+    /** The media id in a gallery video's address, or null for any other address. */
+    fun videoId(key: String): Long? = pattern.find(key)?.groupValues?.get(1)?.toLongOrNull()
 }

@@ -73,4 +73,14 @@ class ResumeGuardTest {
         val model = source("presentation/viewer/ViewerViewModel.kt")
         assertTrue("nothing is saved unless it was asked for", model.substringAfter("fun answerResume(").substringBefore("}").contains("if (!dontAskAgain) return"))
     }
+
+    @Test
+    fun theSavedPositionsStayTidyAndSmall() {
+        val repository = source("data/repository/VideoResumeRepositoryImpl.kt")
+        assertTrue("positions of deleted videos are dropped, once each run, before the first write", repository.contains("pruneDeletedOnce()") && repository.indexOf("pruneDeletedOnce()") < repository.indexOf("dataStore.edit { preferences ->\n                val entries"))
+        assertTrue("an empty answer from the media store is not taken as 'everything is gone'", repository.contains("if (existing.isEmpty()) return"))
+        assertTrue("a barely changed position is not written again", repository.contains("ResumeStore.isSignificantChange("))
+        assertTrue("the player does not report more often than every 15 seconds", source("presentation/viewer/VideoPlayerScreen.kt").contains("ProgressReportMs = 15_000L"))
+        assertTrue("and the list has a cap", source("domain/player/ResumeStore.kt").contains("const val MAX_ENTRIES = 200"))
+    }
 }
