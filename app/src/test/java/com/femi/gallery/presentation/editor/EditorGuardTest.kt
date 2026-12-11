@@ -177,4 +177,27 @@ class EditorGuardTest {
         assertTrue("the grabbed handle is highlighted", cropOverlay.contains("var active") && cropOverlay.contains("activeColor"))
         assertTrue("the sliders tick through the gate", editorSlider.contains("SliderDetents.crossed(") && editorSlider.contains("LocalHapticFeedback.current"))
     }
+
+    @Test
+    fun theSharpPatchIsAskedForOnlyWhereItCanMatchAndIsDrawnWithThePreviewInTheZoomedLayer() {
+        val canvas = screen.substringAfter("private fun EditorCanvas(")
+        assertTrue("not while cropping, with the original held, or saving", canvas.contains("val patchesWanted = !cropping && !showingOriginal && !state.saving && RegionMath.isEligible(state.edit)"))
+        assertTrue("it waits for the zoom to settle and drops the old read when the zoom moves on", canvas.contains(".debounce(SharpPatchSettleMs).collectLatest"))
+        assertTrue("and starts again when a turn, a flip or the crop changes", canvas.contains("state.edit.rotationTurns") && canvas.contains("state.edit.crop,"))
+        val photoPart = canvas.substringAfter("photo = {").substringBefore("overlay = {")
+        val layer = photoPart.indexOf("SharpPatchLayer(")
+        assertTrue("the patch is drawn in the zoomed layer", layer > 0)
+        assertTrue("above the preview and below the markup", photoPart.indexOf("Image(") < layer && layer < photoPart.indexOf("MarkupOverlay("))
+        assertTrue("with the same colour filter as the preview", photoPart.substring(layer).substringBefore("MarkupOverlay(").contains("colorFilter = colorFilter"))
+        val model = source("presentation/editor/EditorViewModel.kt")
+        assertTrue("the photo is closed with the view model", model.contains("override fun onCleared()") && model.contains("regions?.close()"))
+    }
+
+    @Test
+    fun theFullSizeReaderIsOnlyUsedForFormatsWhoseOrientationItGetsRight() {
+        val reader = source("data/edit/RegionReader.kt")
+        assertTrue("only JPEG, PNG and WebP", reader.contains("setOf(\"image/jpeg\", \"image/png\", \"image/webp\")") && reader.contains("!in SUPPORTED"))
+        assertTrue("the decoder is used by one thread at a time", reader.contains("Mutex()") && reader.contains("lock.withLock"))
+        assertTrue("and the editor falls back to the preview when it cannot open", source("data/edit/BitmapEditor.kt").contains("runCatching { RegionReader.open(") && source("data/edit/BitmapEditor.kt").contains(".getOrNull()"))
+    }
 }

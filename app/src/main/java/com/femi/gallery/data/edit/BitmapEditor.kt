@@ -23,6 +23,7 @@ import com.femi.gallery.core.graphics.MarkupRenderer
 import com.femi.gallery.di.IoDispatcher
 import com.femi.gallery.domain.edit.CropRect
 import com.femi.gallery.domain.edit.EditState
+import com.femi.gallery.domain.edit.PhotoRegions
 import com.femi.gallery.domain.edit.Sharpen
 import com.femi.gallery.domain.edit.StraightenMath
 import com.femi.gallery.domain.edit.Vignette
@@ -46,6 +47,10 @@ class BitmapEditor @Inject constructor(
 
     override suspend fun loadPreview(uri: String, maxSize: Int): Bitmap? = withContext(io) {
         runCatching { decode(Uri.parse(uri), maxSize) }.getOrNull()
+    }
+
+    override suspend fun openRegions(uri: String): PhotoRegions? = withContext(io) {
+        runCatching { RegionReader.open(context, Uri.parse(uri), io) }.getOrNull()
     }
 
     override suspend fun applyGeometry(bitmap: Bitmap, state: EditState, includeCrop: Boolean): Bitmap =

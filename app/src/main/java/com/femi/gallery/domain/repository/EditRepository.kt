@@ -2,6 +2,7 @@ package com.femi.gallery.domain.repository
 
 import android.graphics.Bitmap
 import com.femi.gallery.domain.edit.EditState
+import com.femi.gallery.domain.edit.PhotoRegions
 
 /**
  * Photo editing. Bitmaps cross this boundary because decoding, transforming and saving pixels is
@@ -10,6 +11,9 @@ import com.femi.gallery.domain.edit.EditState
 interface EditRepository {
     /** The photo decoded with its orientation applied, scaled down so its longest side is at most [maxSize]. */
     suspend fun loadPreview(uri: String, maxSize: Int): Bitmap?
+
+    /** Opens the photo for reading sharp parts of it at full size, or null when its format cannot be read that way. */
+    suspend fun openRegions(uri: String): PhotoRegions?
 
     /** Applies the rotation and flips of [state], and the crop too when [includeCrop] is set. */
     suspend fun applyGeometry(bitmap: Bitmap, state: EditState, includeCrop: Boolean): Bitmap

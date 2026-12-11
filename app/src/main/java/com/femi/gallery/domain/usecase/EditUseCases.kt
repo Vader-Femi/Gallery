@@ -2,6 +2,7 @@ package com.femi.gallery.domain.usecase
 
 import android.graphics.Bitmap
 import com.femi.gallery.domain.edit.EditState
+import com.femi.gallery.domain.edit.PhotoRegions
 import com.femi.gallery.domain.model.WriteRequest
 import com.femi.gallery.domain.repository.EditRepository
 import com.femi.gallery.domain.repository.MediaRepository
@@ -11,6 +12,12 @@ class LoadEditPreviewUseCase @Inject constructor(
     private val repository: EditRepository,
 ) {
     suspend operator fun invoke(uri: String, maxSize: Int): Bitmap? = repository.loadPreview(uri, maxSize)
+}
+
+class OpenPhotoRegionsUseCase @Inject constructor(
+    private val repository: EditRepository,
+) {
+    suspend operator fun invoke(uri: String): PhotoRegions? = repository.openRegions(uri)
 }
 
 class ApplyEditGeometryUseCase @Inject constructor(

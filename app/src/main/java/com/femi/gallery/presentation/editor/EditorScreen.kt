@@ -1,5 +1,11 @@
 package com.femi.gallery.presentation.editor
 
+import kotlin.math.roundToInt
+import com.femi.gallery.domain.edit.RegionMath
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.FlowPreview
+import androidx.compose.runtime.snapshotFlow
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -382,7 +388,7 @@ private fun FitButton(viewport: EditorViewportState, modifier: Modifier = Modifi
 }
 
 /** The photo, filling its space, with the markup on it (zoomed with it) and the crop box over it (not scaled). */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, FlowPreview::class)
 @Composable
 private fun EditorCanvas(
     state: EditorUiState,
@@ -409,6 +415,41 @@ private fun EditorCanvas(
 
                 // The crop box works on the whole photo, and a turn changes its shape: start from fit again.
                 val cropTool = state.tool == EditorTool.Crop
+
+                // Zoomed in, the 2048 px preview runs out of pixels: once the zoom has settled, the part of the photo on
+                // screen is read again at full size and drawn over it (see RegionMath). Not while cropping, with the
+                // original held, or with edits a patch cannot match (straighten, sharpen, vignette).
+                var sharpPatch by remember { mutableStateOf<SharpPatch?>(null) }
+                val patchesWanted = !cropping && !showingOriginal && !state.saving && RegionMath.isEligible(state.edit)
+                LaunchedEffect(
+                    patchesWanted,
+                    state.edit.rotationTurns,
+                    state.edit.flipHorizontal,
+                    state.edit.flipVertical,
+                    state.edit.crop,
+                    bitmap.width,
+                    bitmap.height,
+                ) {
+                    sharpPatch = null
+                    if (!patchesWanted) return@LaunchedEffect
+                    snapshotFlow { viewport.transform }.debounce(SharpPatchSettleMs).collectLatest { transform ->
+                        if (!ZoomMath.isZoomed(transform)) {
+                            sharpPatch = null
+                            return@collectLatest
+                        }
+                        val width = viewport.containerWidth
+                        val height = viewport.containerHeight
+                        val topLeft = ZoomMath.toPhotoPoint(transform, width, height, viewport.imageWidth, viewport.imageHeight, 0f, 0f)
+                        val bottomRight = ZoomMath.toPhotoPoint(transform, width, height, viewport.imageWidth, viewport.imageHeight, width, height)
+                        val wanted = if (topLeft != null && bottomRight != null) {
+                            RegionMath.wanted(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y)
+                        } else {
+                            null
+                        }
+                        // The patch that was there stays until the new one is ready, or it is known that there is none.
+                        sharpPatch = if (wanted == null) null else viewModel.sharpPatch(wanted, maxOf(width, height).roundToInt())
+                    }
+                }
                 LaunchedEffect(cropTool, state.edit.rotationTurns, state.edit.flipHorizontal, state.edit.flipVertical) {
                     viewport.reset()
                 }
@@ -468,6 +509,14 @@ private fun EditorCanvas(
                             colorFilter = if (showingOriginal) null else colorFilter,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        sharpPatch?.let { patch ->
+                            SharpPatchLayer(
+                                patch = patch,
+                                photoWidth = bitmap.width,
+                                photoHeight = bitmap.height,
+                                colorFilter = colorFilter,
+                            )
+                        }
                         if (!cropping && !showingOriginal) {
                             MarkupOverlay(
                                 imageWidth = bitmap.width,
@@ -529,3 +578,6 @@ private fun markupItemAt(viewport: EditorViewportState, items: List<MarkupItem>,
 private val CropMinSideInset = 16.dp
 private val CropExtraSideInset = 12.dp
 private val CropEndInset = 16.dp
+
+/** How long the zoom must hold still before the sharp patch is read. */
+private const val SharpPatchSettleMs = 150L

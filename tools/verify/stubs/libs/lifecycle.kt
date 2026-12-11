@@ -1,6 +1,8 @@
 @file:Suppress("unused")
 package androidx.lifecycle
-abstract class ViewModel
+abstract class ViewModel {
+    protected open fun onCleared() {}
+}
 val ViewModel.viewModelScope: kotlinx.coroutines.CoroutineScope get() = throw NotImplementedError()
 
 class SavedStateHandle {

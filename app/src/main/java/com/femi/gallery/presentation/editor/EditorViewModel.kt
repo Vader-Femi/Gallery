@@ -9,6 +9,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.femi.gallery.R
 import com.femi.gallery.domain.edit.CropCorner
+import com.femi.gallery.domain.edit.PhotoRegions
+import com.femi.gallery.domain.edit.RegionMath
 import com.femi.gallery.domain.edit.CropEdge
 import com.femi.gallery.domain.edit.CropMath
 import com.femi.gallery.domain.edit.CropRect
@@ -25,6 +27,7 @@ import com.femi.gallery.domain.edit.MarkupText
 import com.femi.gallery.domain.usecase.ApplyEditEffectsUseCase
 import com.femi.gallery.domain.usecase.ApplyEditGeometryUseCase
 import com.femi.gallery.domain.usecase.CanRevertOriginalUseCase
+import com.femi.gallery.domain.usecase.OpenPhotoRegionsUseCase
 import com.femi.gallery.domain.usecase.LoadEditPreviewUseCase
 import com.femi.gallery.domain.usecase.ReplaceOriginalUseCase
 import com.femi.gallery.domain.usecase.RequestWriteOriginalUseCase
@@ -68,6 +71,9 @@ enum class CropAspect(@StringRes val label: Int, private val fixedRatio: Float?)
     }
 }
 
+/** A part of the photo read at full size, and where it goes on the picture (fractions of the picture on screen). */
+class SharpPatch(val bitmap: Bitmap, val shown: CropRect)
+
 data class EditorUiState(
     /** The photo with rotation and flips applied; the crop tool shows this one. */
     val oriented: Bitmap? = null,
@@ -110,6 +116,7 @@ sealed interface EditorEvent {
 class EditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val loadPreview: LoadEditPreviewUseCase,
+    private val openPhotoRegions: OpenPhotoRegionsUseCase,
     private val applyGeometry: ApplyEditGeometryUseCase,
     private val applyEffects: ApplyEditEffectsUseCase,
     private val saveCopy: SaveEditedCopyUseCase,
@@ -131,6 +138,9 @@ class EditorViewModel @Inject constructor(
     val batches: Flow<WriteBatch> = _batches.receiveAsFlow()
 
     private var source: Bitmap? = null
+
+    /** The photo opened for reading sharp parts of it at full size; null until it is open, or when it cannot be. */
+    private var regions: PhotoRegions? = null
     private var geometryJob: Job? = null
     private var effectsJob: Job? = null
 
@@ -145,6 +155,7 @@ class EditorViewModel @Inject constructor(
 
     init {
         loadPhoto()
+        viewModelScope.launch { regions = runCatching { openPhotoRegions(uri) }.getOrNull() }
         viewModelScope.launch {
             val can = runCatching { canRevertOriginal(uri) }.getOrDefault(false)
             _state.update { it.copy(canRevert = can) }
@@ -544,6 +555,39 @@ class EditorViewModel @Inject constructor(
             _state.update { it.copy(saving = false) }
             _events.send(if (saved) EditorEvent.Saved else EditorEvent.SaveFailed)
         }
+    }
+
+    // ---- sharp patches when zoomed in ----------------------------------------------------------
+
+    /**
+     * A sharp patch of the photo for [wanted] (the part on screen, as fractions of the picture), read from the full-size
+     * file, or null when that is not possible or would gain nothing (see [RegionMath]). [targetLongest] is the longest
+     * side of the screen's area in pixels. Meant for a picture with no crop box open and with edits a patch can match
+     * ([RegionMath.isEligible]); the caller asks again when the edits change.
+     */
+    suspend fun sharpPatch(wanted: CropRect, targetLongest: Int): SharpPatch? {
+        val opened = regions ?: return null
+        val state = _state.value
+        val shown = state.oriented ?: return null
+        if (!RegionMath.isEligible(state.edit)) return null
+        val plan = RegionMath.plan(
+            wanted = wanted,
+            crop = state.edit.crop,
+            edit = state.edit,
+            exifOrientation = opened.exifOrientation,
+            rawWidth = opened.width,
+            rawHeight = opened.height,
+            targetLongest = targetLongest,
+            previewLongest = maxOf(shown.width, shown.height),
+        ) ?: return null
+        val bitmap = opened.read(plan) ?: return null
+        return SharpPatch(bitmap, plan.shown)
+    }
+
+    override fun onCleared() {
+        regions?.close()
+        regions = null
+        super.onCleared()
     }
 
     // ---- revert to the original ----------------------------------------------------------------
