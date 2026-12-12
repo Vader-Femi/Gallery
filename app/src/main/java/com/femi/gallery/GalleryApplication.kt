@@ -8,6 +8,7 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import com.femi.gallery.core.lifecycle.AppForeground
 import com.femi.gallery.data.image.MediaThumbnailFetcher
+import com.femi.gallery.data.image.RawImageFetcher
 import com.femi.gallery.data.repository.SettingsRepositoryImpl
 import com.femi.gallery.presentation.common.clearShareCopies
 import dagger.hilt.android.HiltAndroidApp
@@ -28,7 +29,11 @@ class GalleryApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(MediaThumbnailFetcher.Factory()) }
+            .components {
+                // Camera raw photos first: they need turning by their own orientation, which the others do not do.
+                add(RawImageFetcher.Factory())
+                add(MediaThumbnailFetcher.Factory())
+            }
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.25)

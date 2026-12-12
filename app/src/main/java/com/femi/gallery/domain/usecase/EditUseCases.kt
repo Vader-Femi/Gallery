@@ -14,6 +14,12 @@ class LoadEditPreviewUseCase @Inject constructor(
     suspend operator fun invoke(uri: String, maxSize: Int): Bitmap? = repository.loadPreview(uri, maxSize)
 }
 
+class IsRawPhotoUseCase @Inject constructor(
+    private val repository: EditRepository,
+) {
+    suspend operator fun invoke(uri: String): Boolean = repository.isRaw(uri)
+}
+
 class OpenPhotoRegionsUseCase @Inject constructor(
     private val repository: EditRepository,
 ) {

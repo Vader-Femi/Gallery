@@ -206,7 +206,8 @@ fun EditorScreen(
                 onUndo = viewModel::undo,
                 onRedo = viewModel::redo,
                 onReset = viewModel::reset,
-                onSaveReplace = { confirmReplace = true },
+                // A camera raw file is never written over: it is saved as a copy, with no question.
+                onSaveReplace = { if (state.isRaw) viewModel.saveAsCopy() else confirmReplace = true },
             )
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

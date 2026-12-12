@@ -27,6 +27,7 @@ import com.femi.gallery.domain.edit.MarkupText
 import com.femi.gallery.domain.usecase.ApplyEditEffectsUseCase
 import com.femi.gallery.domain.usecase.ApplyEditGeometryUseCase
 import com.femi.gallery.domain.usecase.CanRevertOriginalUseCase
+import com.femi.gallery.domain.usecase.IsRawPhotoUseCase
 import com.femi.gallery.domain.usecase.OpenPhotoRegionsUseCase
 import com.femi.gallery.domain.usecase.LoadEditPreviewUseCase
 import com.femi.gallery.domain.usecase.ReplaceOriginalUseCase
@@ -101,6 +102,8 @@ data class EditorUiState(
     val canRedo: Boolean = false,
     /** The photo was replaced by an edit before, and the original it replaced is still kept. */
     val canRevert: Boolean = false,
+    /** A camera raw file (DNG and the like): saved as a copy only, never written over. */
+    val isRaw: Boolean = false,
     /** Cropping, turning or straightening would remove the markup: the person is asked first. */
     val confirmClearMarkup: Boolean = false,
 )
@@ -117,6 +120,7 @@ class EditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val loadPreview: LoadEditPreviewUseCase,
     private val openPhotoRegions: OpenPhotoRegionsUseCase,
+    private val isRawPhoto: IsRawPhotoUseCase,
     private val applyGeometry: ApplyEditGeometryUseCase,
     private val applyEffects: ApplyEditEffectsUseCase,
     private val saveCopy: SaveEditedCopyUseCase,
@@ -156,6 +160,10 @@ class EditorViewModel @Inject constructor(
     init {
         loadPhoto()
         viewModelScope.launch { regions = runCatching { openPhotoRegions(uri) }.getOrNull() }
+        viewModelScope.launch {
+            val raw = runCatching { isRawPhoto(uri) }.getOrDefault(false)
+            _state.update { it.copy(isRaw = raw) }
+        }
         viewModelScope.launch {
             val can = runCatching { canRevertOriginal(uri) }.getOrDefault(false)
             _state.update { it.copy(canRevert = can) }

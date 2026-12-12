@@ -17,6 +17,7 @@ class RevertEditTest {
 
         override suspend fun loadPreview(uri: String, maxSize: Int): Bitmap? = null
         override suspend fun openRegions(uri: String): PhotoRegions? = null
+        override suspend fun isRaw(uri: String): Boolean = false
         override suspend fun applyGeometry(bitmap: Bitmap, state: EditState, includeCrop: Boolean): Bitmap = bitmap
         override suspend fun applyEffects(bitmap: Bitmap, state: EditState): Bitmap = bitmap
         override suspend fun saveCopy(uri: String, state: EditState): Boolean = true

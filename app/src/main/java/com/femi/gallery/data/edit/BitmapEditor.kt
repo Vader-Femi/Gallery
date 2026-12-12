@@ -24,6 +24,8 @@ import com.femi.gallery.di.IoDispatcher
 import com.femi.gallery.domain.edit.CropRect
 import com.femi.gallery.domain.edit.EditState
 import com.femi.gallery.domain.edit.PhotoRegions
+import com.femi.gallery.domain.edit.RawFormats
+import com.femi.gallery.data.image.RawOrientation
 import com.femi.gallery.domain.edit.Sharpen
 import com.femi.gallery.domain.edit.StraightenMath
 import com.femi.gallery.domain.edit.Vignette
@@ -76,8 +78,21 @@ class BitmapEditor @Inject constructor(
         runCatching { restoreBackup(Uri.parse(uri)) }.getOrDefault(false)
     }
 
-    /** Decodes with the photo's orientation applied, scaled so the longest side is at most [maxSize]. */
+    override suspend fun isRaw(uri: String): Boolean = withContext(io) {
+        RawFormats.isRaw(runCatching { context.contentResolver.getType(Uri.parse(uri)) }.getOrNull())
+    }
+
+    /**
+     * Decodes with the photo's orientation applied, scaled so the longest side is at most [maxSize]. Android's decoders
+     * apply it for ordinary photos but not for camera raw ones, which are turned here.
+     */
     private fun decode(uri: Uri, maxSize: Int): Bitmap {
+        val decoded = decodeUpright(uri, maxSize)
+        val raw = RawFormats.isRaw(runCatching { context.contentResolver.getType(uri) }.getOrNull())
+        return if (raw) RawOrientation.apply(decoded, RawOrientation.read(context, uri)) else decoded
+    }
+
+    private fun decodeUpright(uri: Uri, maxSize: Int): Bitmap {
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             // Software bitmaps can be drawn into and transformed; hardware ones cannot.

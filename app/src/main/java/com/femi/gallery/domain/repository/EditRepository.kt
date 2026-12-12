@@ -12,6 +12,9 @@ interface EditRepository {
     /** The photo decoded with its orientation applied, scaled down so its longest side is at most [maxSize]. */
     suspend fun loadPreview(uri: String, maxSize: Int): Bitmap?
 
+    /** Whether the photo is a camera raw file (DNG and the like), which can only be saved as a copy. */
+    suspend fun isRaw(uri: String): Boolean
+
     /** Opens the photo for reading sharp parts of it at full size, or null when its format cannot be read that way. */
     suspend fun openRegions(uri: String): PhotoRegions?
 
