@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.editor
 
+import com.femi.gallery.presentation.common.GatedDropdownMenu
 import kotlin.math.roundToInt
 import com.femi.gallery.domain.edit.RegionMath
 import kotlinx.coroutines.flow.debounce
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -309,7 +309,7 @@ private fun EditorTopBar(
                 contentDescription = stringResource(R.string.action_more),
                 onClick = { menuOpen = true },
             )
-            DropdownMenu(
+            GatedDropdownMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
                 shape = RoundedCornerShape(20.dp),

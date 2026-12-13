@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.viewer
 
+import com.femi.gallery.presentation.common.GatedDropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -168,7 +168,7 @@ internal fun ViewerActionBar(primaryActions: List<ViewerAction>, overflowActions
                     onClick = { moreExpanded = true },
                     width = ActionButtonWidth,
                 )
-                DropdownMenu(
+                GatedDropdownMenu(
                     expanded = moreExpanded,
                     onDismissRequest = { moreExpanded = false },
                     shape = RoundedCornerShape(20.dp),

@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.settings
 
+import com.femi.gallery.presentation.common.GatedDropdownMenu
 import android.net.Uri
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -106,7 +107,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -869,7 +869,7 @@ fun SettingDropdown(
                     )
                 }
             }
-            DropdownMenu(
+            GatedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { onExpandedChange(false) },
                 shape = RoundedCornerShape(20.dp),

@@ -65,17 +65,21 @@ fun ExpressiveAlertDialog(
         AlertDialog(
             onDismissRequest = onDismissRequest,
             confirmButton = {
-                CompositionLocalProvider(LocalDialogButtonRole provides DialogButtonRole.Confirm) { confirmButton() }
+                GatedHapticsInWindow {
+                    CompositionLocalProvider(LocalDialogButtonRole provides DialogButtonRole.Confirm) { confirmButton() }
+                }
             },
             modifier = modifier,
             dismissButton = dismissButton?.let { dismiss ->
                 {
-                    CompositionLocalProvider(LocalDialogButtonRole provides DialogButtonRole.Dismiss) { dismiss() }
+                    GatedHapticsInWindow {
+                        CompositionLocalProvider(LocalDialogButtonRole provides DialogButtonRole.Dismiss) { dismiss() }
+                    }
                 }
             },
             icon = shownIcon?.let { vector -> { DialogIcon(vector, destructive) } },
-            title = title,
-            text = text,
+            title = title?.let { slot -> { GatedHapticsInWindow { slot() } } },
+            text = text?.let { slot -> { GatedHapticsInWindow { slot() } } },
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             properties = properties,

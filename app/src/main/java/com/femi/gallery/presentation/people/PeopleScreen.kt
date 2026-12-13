@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.people
 
+import com.femi.gallery.presentation.common.GatedDropdownMenu
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.compose.foundation.BorderStroke
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -163,7 +163,7 @@ fun PeopleScreen(
                             )
                         }
                     }
-                    DropdownMenu(
+                    GatedDropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
                     ) {
@@ -452,7 +452,7 @@ private fun PersonCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                DropdownMenu(
+                GatedDropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                 ) {

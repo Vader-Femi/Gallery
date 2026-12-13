@@ -1,5 +1,12 @@
 package com.femi.gallery.presentation.common
 
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.ColumnScope
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,8 +72,55 @@ class HapticsViewModel @Inject constructor(
 fun ProvideExpressiveHaptics(content: @Composable () -> Unit) {
     val viewModel: HapticsViewModel = hiltViewModel()
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
-    SideEffect { HapticsGate.enabled = enabled }
+    val view = LocalView.current
+    SideEffect {
+        HapticsGate.enabled = enabled
+        // The second layer: Android's own switch for this window, which stops anything that reaches the view
+        // without going through LocalHapticFeedback (components that call the view themselves).
+        view.isHapticFeedbackEnabled = enabled
+    }
     val system = LocalHapticFeedback.current
     val gated = remember(system) { GatedHapticFeedback(system) }
     CompositionLocalProvider(LocalHapticFeedback provides gated, content = content)
+}
+
+/**
+ * The same, inside a window of its own. A dialog, a bottom sheet and a menu are separate Android windows with their own
+ * root, and a root can hand its content the system's haptics instead of the gated ones that [ProvideExpressiveHaptics]
+ * put in at the top (which Compose versions do is not something to depend on). So every window the app opens puts the
+ * gate in again around its content ([ExpressiveAlertDialog], [ExpressiveBottomSheet], [GatedDropdownMenu]), and turns
+ * Android's haptic switch of the window's view with the setting too.
+ */
+@Composable
+fun GatedHapticsInWindow(content: @Composable () -> Unit) {
+    val view = LocalView.current
+    SideEffect { view.isHapticFeedbackEnabled = HapticsGate.enabled }
+    val current = LocalHapticFeedback.current
+    if (current is GatedHapticFeedback) {
+        content()
+    } else {
+        val gated = remember(current) { GatedHapticFeedback(current) }
+        CompositionLocalProvider(LocalHapticFeedback provides gated, content = content)
+    }
+}
+
+/** A drop-down menu (its own window) whose content follows the "Expressive haptics" setting. Use it instead of `DropdownMenu`. */
+@Composable
+fun GatedDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = MenuDefaults.shape,
+    containerColor: Color = MenuDefaults.containerColor,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = shape,
+        containerColor = containerColor,
+    ) {
+        GatedHapticsInWindow { content() }
+    }
 }

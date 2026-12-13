@@ -68,7 +68,11 @@ fun ExpressiveBottomSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
             )
         },
-        content = content,
+        content = {
+            // A sheet is a window of its own: the gate goes in again inside it (see GatedHapticsInWindow).
+            val scope = this
+            GatedHapticsInWindow { scope.content() }
+        },
     )
 }
 
