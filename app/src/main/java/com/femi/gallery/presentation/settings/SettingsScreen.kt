@@ -458,8 +458,9 @@ fun SettingsScreen(
                         summary = stringResource(R.string.settings_expressive_haptics_summary),
                         checked = expressiveHaptics,
                         onCheckedChange = { enabled ->
-                            // Open the gate at once, so that the tap that confirms "on" is felt.
-                            if (enabled) HapticsGate.enabled = true
+                            // The gate moves at once, both ways: the tap that confirms "on" is felt and nothing
+                            // after "off" is. (The repository sets it too, when it saves.)
+                            HapticsGate.enabled = enabled
                             viewModel.setExpressiveHaptics(enabled)
                         },
                     )

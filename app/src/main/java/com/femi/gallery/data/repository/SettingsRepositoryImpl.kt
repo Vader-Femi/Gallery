@@ -1,5 +1,6 @@
 package com.femi.gallery.data.repository
 
+import com.femi.gallery.core.haptics.HapticsGate
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.datastore.preferences.core.Preferences
@@ -151,6 +152,8 @@ class SettingsRepositoryImpl @Inject constructor(
         cachedPlayAudioInBackground = prefs[KEY_PLAY_AUDIO_IN_BACKGROUND] ?: false
         cachedPrivateSharing = prefs[KEY_PRIVATE_SHARING] ?: false
         cachedExpressiveHaptics = prefs[KEY_EXPRESSIVE_HAPTICS] ?: true
+        // Whoever saved the setting, and whenever: the haptics gate follows it, with no screen in between.
+        HapticsGate.enabled = cachedExpressiveHaptics ?: true
 
         val zoomName = prefs[KEY_TIMELINE_ZOOM] ?: TimelineZoom.Default.name
         cachedTimelineZoom = TimelineZoom.entries.find { it.name == zoomName } ?: TimelineZoom.Default
@@ -421,6 +424,8 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setExpressiveHaptics(enabled: Boolean) {
         cachedExpressiveHaptics = enabled
+        // At once, before the write is even done: the next thing that would vibrate must already know.
+        HapticsGate.enabled = enabled
         dataStore.edit { it[KEY_EXPRESSIVE_HAPTICS] = enabled }
     }
 

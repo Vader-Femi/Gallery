@@ -55,10 +55,22 @@ class WindowHapticsGuardTest {
     }
 
     @Test
-    fun theSwitchAlsoTurnsOffAndroidsOwnHapticFlagOfTheWindow() {
+    fun theSwitchAlsoTurnsOffAndroidsOwnHapticFlagOfEveryWindow() {
         val haptics = source("presentation/common/Haptics.kt")
-        assertTrue("the app's window", haptics.contains("view.isHapticFeedbackEnabled = enabled"))
-        assertTrue("and each other window", haptics.contains("view.isHapticFeedbackEnabled = HapticsGate.enabled"))
+        assertTrue("the flag follows the gate, with no recomposition in between", haptics.contains("HapticsGate.addListener(apply)") && haptics.contains("view.isHapticFeedbackEnabled = HapticsGate.enabled"))
+        assertTrue("in the app's window and in each other window", Regex("""FollowHapticsGate\(\)""").findAll(haptics).count() >= 2)
         assertTrue("an already gated feedback is not wrapped twice", haptics.contains("if (current is GatedHapticFeedback)"))
+    }
+
+    @Test
+    fun theGateMovesTheMomentTheSettingChangesNotWhenAScreenNoticesIt() {
+        // Turning the switch off while the app ran did not stop the haptics until the app was restarted: the gate was
+        // only set from a chain (saved value, view model, recomposition) and not at the source.
+        val repository = source("data/repository/SettingsRepositoryImpl.kt")
+        val setter = repository.substringAfter("override suspend fun setExpressiveHaptics(").substringBefore("override fun getThemeModeSync")
+        assertTrue("the saver sets the gate before it writes", setter.indexOf("HapticsGate.enabled = enabled") in 0 until setter.indexOf("dataStore.edit"))
+        assertTrue("and every change of the saved settings does", repository.substringAfter("private fun updateCache(").substringBefore("}\n\n").contains("HapticsGate.enabled ="))
+        val screen = source("presentation/settings/SettingsScreen.kt")
+        assertTrue("the switch moves it both ways", screen.contains("HapticsGate.enabled = enabled") && !screen.contains("if (enabled) HapticsGate.enabled = true"))
     }
 }

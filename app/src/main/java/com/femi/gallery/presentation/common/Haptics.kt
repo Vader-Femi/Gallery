@@ -1,5 +1,6 @@
 package com.femi.gallery.presentation.common
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
@@ -72,13 +73,8 @@ class HapticsViewModel @Inject constructor(
 fun ProvideExpressiveHaptics(content: @Composable () -> Unit) {
     val viewModel: HapticsViewModel = hiltViewModel()
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
-    val view = LocalView.current
-    SideEffect {
-        HapticsGate.enabled = enabled
-        // The second layer: Android's own switch for this window, which stops anything that reaches the view
-        // without going through LocalHapticFeedback (components that call the view themselves).
-        view.isHapticFeedbackEnabled = enabled
-    }
+    SideEffect { HapticsGate.enabled = enabled }
+    FollowHapticsGate()
     val system = LocalHapticFeedback.current
     val gated = remember(system) { GatedHapticFeedback(system) }
     CompositionLocalProvider(LocalHapticFeedback provides gated, content = content)
@@ -93,14 +89,29 @@ fun ProvideExpressiveHaptics(content: @Composable () -> Unit) {
  */
 @Composable
 fun GatedHapticsInWindow(content: @Composable () -> Unit) {
-    val view = LocalView.current
-    SideEffect { view.isHapticFeedbackEnabled = HapticsGate.enabled }
+    FollowHapticsGate()
     val current = LocalHapticFeedback.current
     if (current is GatedHapticFeedback) {
         content()
     } else {
         val gated = remember(current) { GatedHapticFeedback(current) }
         CompositionLocalProvider(LocalHapticFeedback provides gated, content = content)
+    }
+}
+
+/**
+ * Android's own haptic switch of the window's view follows the gate, now and whenever the setting changes: the second
+ * layer, which stops anything that reaches the view without going through LocalHapticFeedback (components that call
+ * the view themselves). Listens to [HapticsGate] directly, so it does not wait for a recomposition.
+ */
+@Composable
+private fun FollowHapticsGate() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val apply: (Boolean) -> Unit = { enabled -> view.post { view.isHapticFeedbackEnabled = enabled } }
+        view.isHapticFeedbackEnabled = HapticsGate.enabled
+        HapticsGate.addListener(apply)
+        onDispose { HapticsGate.removeListener(apply) }
     }
 }
 

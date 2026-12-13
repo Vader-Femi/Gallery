@@ -34,6 +34,26 @@ class HapticThrottle(private val minIntervalMillis: Long = DEFAULT_MIN_INTERVAL_
  * video time bar, which is an Android view. The Compose side sets it from the saved setting.
  */
 object HapticsGate {
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<(Boolean) -> Unit>()
+
+    /**
+     * Set the moment the setting changes (by whoever saves it, not by a screen that notices), and read by every haptic.
+     * Whoever listens (see [addListener]) is told when it changes, from whatever thread changed it.
+     */
     @Volatile
     var enabled: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            listeners.forEach { it(value) }
+        }
+
+    /** Calls [listener] each time [enabled] changes (not now). */
+    fun addListener(listener: (Boolean) -> Unit) {
+        listeners.add(listener)
+    }
+
+    fun removeListener(listener: (Boolean) -> Unit) {
+        listeners.remove(listener)
+    }
 }
