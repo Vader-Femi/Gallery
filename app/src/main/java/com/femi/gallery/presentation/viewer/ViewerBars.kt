@@ -49,6 +49,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.femi.gallery.presentation.common.surfaceContainerBar
 
 /** One action of the viewer's bottom bar, or of its "more" menu. */
 internal class ViewerAction(
@@ -111,7 +112,7 @@ internal fun ViewerTopBar(item: MediaItem, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer) // opaque: the photo never shows through
+            .background(MaterialTheme.colorScheme.surfaceContainerBar) // opaque: the photo never shows through
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +146,7 @@ internal fun ViewerActionBar(primaryActions: List<ViewerAction>, overflowActions
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer) // opaque, like the top bar
+            .background(MaterialTheme.colorScheme.surfaceContainerBar) // opaque, like the top bar
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,

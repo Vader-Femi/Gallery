@@ -111,6 +111,7 @@ import kotlin.math.ln
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.femi.gallery.presentation.common.surfaceContainerBar
 
 /** The deepest the map zooms: about 2.4 metres per pixel at the equator. */
 private const val MaxZoom = 17.0
@@ -207,8 +208,8 @@ fun MapScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerBar.copy(alpha = 0.88f),
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerBar.copy(alpha = 0.88f),
             ),
             modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
         )

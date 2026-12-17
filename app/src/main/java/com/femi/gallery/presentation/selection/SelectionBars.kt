@@ -43,6 +43,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
+import androidx.compose.material3.FloatingToolbarDefaults
+import com.femi.gallery.presentation.common.surfaceContainerBar
 
 /** One button in the bottom action bar. */
 class SelectionAction(
@@ -149,6 +151,10 @@ fun BoxScope.SelectionBottomBar(
     ) {
         HorizontalFloatingToolbar(
             expanded = true,
+            // The same tone as the Pictures / Albums toolbar and the top bars.
+            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerBar,
+            ),
         ) {
             actions.forEach { action ->
                 IconButton(onClick = action.onClick, enabled = count > 0) {

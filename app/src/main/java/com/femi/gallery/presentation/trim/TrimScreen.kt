@@ -68,6 +68,7 @@ import com.femi.gallery.presentation.common.ExpressivePlayPauseButton
 import com.femi.gallery.presentation.common.ExpressiveToggleGroup
 import com.femi.gallery.presentation.viewer.ViewerIconButton
 import androidx.compose.material.icons.outlined.Info
+import com.femi.gallery.presentation.common.surfaceContainerBar
 
 /**
  * Trims a video: a preview that plays only the kept part, a bar with two handles, and "Save trimmed copy", which
@@ -193,7 +194,7 @@ fun TrimScreen(
                         alpha = barsProgress
                         translationY = -(1f - barsProgress) * 24.dp.toPx()
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .background(MaterialTheme.colorScheme.surfaceContainerBar)
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
@@ -265,7 +266,7 @@ fun TrimScreen(
                         alpha = barsProgress
                         translationY = (1f - barsProgress) * 24.dp.toPx()
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .background(MaterialTheme.colorScheme.surfaceContainerBar)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

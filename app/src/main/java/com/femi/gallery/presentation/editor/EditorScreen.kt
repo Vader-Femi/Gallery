@@ -84,6 +84,7 @@ import com.femi.gallery.presentation.common.ExpressiveDialogButton
 import com.femi.gallery.presentation.common.ExpressivePillButton
 import com.femi.gallery.presentation.selection.WriteRequestHandler
 import com.femi.gallery.presentation.viewer.ViewerIconButton
+import com.femi.gallery.presentation.common.surfaceContainerBar
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -279,7 +280,7 @@ private fun EditorTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer) // opaque: the photo never shows through
+            .background(MaterialTheme.colorScheme.surfaceContainerBar) // opaque: the photo never shows through
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -355,7 +356,7 @@ private fun EditorBottomBar(state: EditorUiState, viewModel: EditorViewModel, mo
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer) // opaque, like the top bar
+            .background(MaterialTheme.colorScheme.surfaceContainerBar) // opaque, like the top bar
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
         AnimatedVisibility(

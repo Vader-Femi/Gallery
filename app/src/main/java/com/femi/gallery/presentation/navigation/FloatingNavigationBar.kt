@@ -56,6 +56,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
 import com.femi.gallery.ui.theme.GalleryTheme
+import com.femi.gallery.presentation.common.surfaceContainerBar
 
 /**
  * A floating navigation bar with Pictures and Albums in a pill (icon + text)
@@ -120,7 +121,7 @@ fun FloatingNavigationBar(
             } else if (isVertical) {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainerBar
             },
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             label = "searchButtonColor",
@@ -138,7 +139,7 @@ fun FloatingNavigationBar(
             targetValue = if (isMenuSelected) {
                 MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainerBar
             },
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             label = "menuButtonColor",
@@ -165,7 +166,7 @@ fun FloatingNavigationBar(
             ) {
                 Surface(
                     shape = RoundedCornerShape(32.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MaterialTheme.colorScheme.surfaceContainerBar,
                     tonalElevation = 6.dp,
                     shadowElevation = 8.dp,
                     modifier = Modifier
@@ -256,7 +257,7 @@ fun FloatingNavigationBar(
                 // Pictures and Albums pill (icon + text)
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MaterialTheme.colorScheme.surfaceContainerBar,
                     tonalElevation = 6.dp,
                     shadowElevation = 8.dp,
                     modifier = Modifier.wrapContentWidth(),
