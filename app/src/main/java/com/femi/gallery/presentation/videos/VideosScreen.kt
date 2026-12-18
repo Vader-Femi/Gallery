@@ -79,6 +79,7 @@ fun VideosScreen(
                         title = stringResource(R.string.menu_videos),
                         onBack = onBack,
                         scrollBehavior = scrollBehavior,
+                        paintsStatusBar = !selectionState.active,
                         modifier = if (selectionState.active) Modifier.graphicsLayer { alpha = 0f } else Modifier,
                     )
                     if (selectionState.active) {

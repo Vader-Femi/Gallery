@@ -55,6 +55,11 @@ import com.femi.gallery.presentation.viewer.ExternalViewerScreen
 import com.femi.gallery.presentation.viewer.FullVideoPlayer
 import com.femi.gallery.presentation.viewer.ViewerHost
 import com.femi.gallery.presentation.viewer.ViewerSession
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 
 @Composable
 fun GalleryApp(
@@ -212,6 +217,17 @@ private fun GalleryScaffold() {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = topPadding, start = startPadding),
+                    )
+                }
+
+                // The status bar area in the tone of the top bar below it (the screens start under the status bar).
+                val statusBarTone = chrome.statusBarTone
+                if (statusBarTone != null && !isFullScreen) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .windowInsetsTopHeight(WindowInsets.statusBars)
+                            .background(statusBarTone),
                     )
                 }
 

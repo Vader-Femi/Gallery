@@ -68,4 +68,35 @@ class BarTonesGuardTest {
         assertTrue(top.contains("containerColor = MaterialTheme.colorScheme.surfaceContainerBar,"))
         assertFalse(top.contains("scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh"))
     }
+
+    @Test
+    fun theStatusBarAreaIsPaintedInTheToneOfTheTopBar() {
+        val chrome = source("presentation/common/ChromeState.kt")
+        assertTrue("the tone is state the app can read", chrome.contains("var statusBarTone by mutableStateOf<Color?>(null)"))
+        assertTrue("only the owner may clear the tone", chrome.contains("statusBarToneOwner === owner"))
+
+        val top = source("presentation/common/HugeTopAppBar.kt")
+        assertTrue("the bar reports the tone it shows", top.contains("chrome.setStatusBarTone(toneOwner, tone)"))
+        assertTrue("the bar blends the tones like the library does", top.contains("FastOutLinearInEasing.transform(collapsed)"))
+        assertTrue("the bar clears its tone when it leaves", top.contains("chrome.clearStatusBarTone(toneOwner)"))
+
+        val app = source("presentation/GalleryApp.kt")
+        assertTrue("the app paints the status bar area", app.contains("windowInsetsTopHeight(WindowInsets.statusBars)") && app.contains(".background(statusBarTone)"))
+        assertTrue("not over the full-screen editor, trim and slideshow", app.contains("statusBarTone != null && !isFullScreen"))
+    }
+
+    @Test
+    fun aScreenThatHidesItsTopBarAlsoStopsPaintingTheStatusBar() {
+        // Selection mode fades the bar out (alpha 0): the status bar area must go back to the page colour with it.
+        val screens = listOf(
+            "presentation/place/PlaceScreen.kt", "presentation/videos/VideosScreen.kt", "presentation/images/ImagesScreen.kt",
+            "presentation/stories/StoryScreen.kt", "presentation/pictures/PicturesScreen.kt", "presentation/albums/AlbumScreen.kt",
+        )
+        for (file in screens) {
+            val text = source(file)
+            if (text.contains("graphicsLayer { alpha = 0f }")) {
+                assertTrue("$file hides the bar but still paints the status bar", text.contains("paintsStatusBar = !selectionState.active"))
+            }
+        }
+    }
 }

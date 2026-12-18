@@ -22,6 +22,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.femi.gallery.R
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.lerp
 
 /**
  * A prominent, large top app bar used across screens to give titles room and improve
@@ -39,12 +44,25 @@ fun HugeTopAppBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    // False while the bar is hidden (selection mode): then the status bar area stays the page colour.
+    paintsStatusBar: Boolean = true,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
         // A tonal band over the flat list (the way Docs does it), one tone higher once content scrolls under it. The same tone as the floating toolbar (BarTones).
         containerColor = MaterialTheme.colorScheme.surfaceContainerBar,
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerBarScrolled,
     ),
 ) {
+    // The status bar area above the bar gets the bar's own tone, one band (see ChromeState.statusBarTone). The same
+    // colour the bar shows: it blends between the two tones as the title collapses.
+    val chrome = LocalChromeState.current
+    val toneOwner = remember { Any() }
+    val collapsed = (scrollBehavior?.state?.collapsedFraction ?: 0f).coerceIn(0f, 1f)
+    val tone = lerp(colors.containerColor, colors.scrolledContainerColor, FastOutLinearInEasing.transform(collapsed))
+    SideEffect {
+        if (paintsStatusBar) chrome.setStatusBarTone(toneOwner, tone) else chrome.clearStatusBarTone(toneOwner)
+    }
+    DisposableEffect(toneOwner) { onDispose { chrome.clearStatusBarTone(toneOwner) } }
+
     LargeTopAppBar(
         title = {
             Text(

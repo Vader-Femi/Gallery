@@ -87,6 +87,7 @@ fun PicturesScreen(
                     HugeTopAppBar(
                         title = stringResource(R.string.nav_pictures),
                         scrollBehavior = scrollBehavior,
+                        paintsStatusBar = !selectionState.active,
                         modifier = if (selectionState.active) Modifier.graphicsLayer { alpha = 0f } else Modifier,
                     )
                     if (selectionState.active) {
