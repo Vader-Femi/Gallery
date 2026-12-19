@@ -200,4 +200,38 @@ class EditorGuardTest {
         assertTrue("the decoder is used by one thread at a time", reader.contains("Mutex()") && reader.contains("lock.withLock"))
         assertTrue("and the editor falls back to the preview when it cannot open", source("data/edit/BitmapEditor.kt").contains("runCatching { RegionReader.open(") && source("data/edit/BitmapEditor.kt").contains(".getOrNull()"))
     }
+
+    @Test
+    fun inTheCropToolTheBoxStaysAndThePhotoMovesUnderIt() {
+        val model = source("presentation/editor/EditorViewModel.kt")
+        // The inside of the box is not the tool's: a finger there moves the photo, so no handle can be out of reach.
+        assertTrue("only a corner or a side is the tool's", screen.contains("hit != null && hit != CropTouch.Move"))
+        assertTrue("the overlay ignores a finger inside the box", cropOverlay.contains("if (hit == CropTouch.Move) null else hit"))
+        assertFalse("the box is no longer moved by its inside", model.contains("fun moveCrop") || cropOverlay.contains("onMove"))
+        // A pinch or drag on the photo in the crop tool keeps the box and moves the photo (CropViewMath), and the crop follows.
+        assertTrue("the viewport moves the photo under the box", viewport.contains("viewport.cropTransformBy(focal, pan, zoom)") && viewport.contains("CropViewMath.transformBy("))
+        assertTrue("the crop follows the photo, one step for Undo", screen.contains("onCropByPhoto = viewModel::setCropByPhoto") && screen.contains("onCropByPhotoEnd = viewModel::commitChange"))
+        // The ordinary zoom never runs in the crop tool, and neither does a double tap or the fit button.
+        assertTrue("the ordinary zoom steps aside", viewport.contains("if (cropActive) return"))
+        assertTrue("no double tap zoom while cropping", source("domain/edit/GestureRouter.kt").contains("mode != TouchMode.MarkupDraw && mode != TouchMode.Crop"))
+        assertTrue("no fit button while cropping", screen.contains("hidden = state.tool == EditorTool.Crop") && screen.contains("visible = !hidden && ZoomMath.isZoomed(viewport.transform)"))
+    }
+
+    @Test
+    fun afterAGestureTheBoxAndThePhotoAreBroughtTogether() {
+        // The box fills the screen as far as it can; the same fit runs when the tool opens, an aspect is chosen or Undo is used.
+        assertTrue("fitted when idle", screen.contains("if (cropping && !viewport.cropInteracting) viewport.fitToCrop(state.edit.crop, animated = true)"))
+        assertTrue("and it waits for the gesture", screen.contains("viewport.cropInteracting,"))
+        assertTrue("a handle drag and a photo gesture both mark the gesture", cropOverlay.contains("viewport.beginCropInteraction()") && cropOverlay.contains("viewport.endCropInteraction()") && viewport.contains("viewport.endCropInteraction()"))
+        assertTrue("the viewport knows the crop tool before it places a photo", screen.indexOf("viewport.syncCrop(cropping, state.edit.crop)") in 0 until screen.indexOf("viewport.setPhoto(bitmap.width, bitmap.height)"))
+        assertTrue("a container or photo size change in the crop tool is fitted, not clamped", viewport.contains("CropViewMath.fittedTransform(cropRect"))
+    }
+
+    @Test
+    fun aHandleIsNeverDraggedOutOfReach() {
+        val model = source("presentation/editor/EditorViewModel.kt")
+        assertTrue("the drags stop at the part of the photo that is on screen", cropOverlay.contains("CropViewMath.visibleCrop(frame, viewport.containerWidth, viewport.containerHeight)"))
+        assertTrue("the view model passes the bounds on", model.contains("CropMath.dragCorner(it.edit.crop, corner, dx, dy, oriented.width, oriented.height, ratio, bounds)") && model.contains("CropMath.dragEdge(it.edit.crop, edge, dx, dy, oriented.width, oriented.height, ratio, bounds)"))
+        assertTrue("the dimmed photo is clipped to the screen", cropOverlay.contains("clipRect(0f, 0f, size.width, size.height)"))
+    }
 }

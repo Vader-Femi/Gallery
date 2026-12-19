@@ -41,6 +41,8 @@ import com.femi.gallery.domain.edit.ZoomMath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.femi.gallery.domain.edit.CropRect
+import com.femi.gallery.domain.edit.CropViewMath
 
 /**
  * Where the photo is in the editor's viewport (zoom and position) and the sizes that the maths needs. The maths itself
@@ -61,10 +63,75 @@ class EditorViewportState(private val scope: CoroutineScope) {
 
     private var animation: Job? = null
 
+    // ---- the crop tool ---------------------------------------------------------------------
+    // In the crop tool the box keeps its size on screen while the photo is pinched and moved under it; when the gesture
+    // is over the box and the photo are brought together again so that the box is as large as the screen allows (all the
+    // maths is in CropViewMath). The viewport only holds what it needs for that.
+
+    /** Whether the crop tool is showing (and so the photo is placed by the crop, not by the zoom limits). */
+    var cropActive by mutableStateOf(false)
+        private set
+
+    /** A drag of a handle or a pinch on the photo is going on: no fitting until it is over. */
+    var cropInteracting by mutableStateOf(false)
+        private set
+
+    private var cropRect: CropRect = CropRect.Full
+    private var cropBox: PhotoFrame? = null
+
+    /** The crop tool is on or off, and the crop it shows (called with every change of the crop). */
+    fun syncCrop(active: Boolean, crop: CropRect) {
+        cropActive = active
+        cropRect = crop
+    }
+
+    fun beginCropInteraction() {
+        stopAnimation()
+        cropInteracting = true
+    }
+
+    fun endCropInteraction() {
+        cropBox = null
+        cropInteracting = false
+    }
+
+    /** The box and the photo together again: the crop on the largest box that fits, now or on a spring. */
+    fun fitToCrop(crop: CropRect, animated: Boolean) {
+        cropRect = crop
+        val target = CropViewMath.fittedTransform(crop, containerWidth, containerHeight, imageWidth, imageHeight)
+        if (animated) animateTo(target) else {
+            stopAnimation()
+            transform = target
+        }
+    }
+
+    /**
+     * One step of a pinch and drag on the photo in the crop tool: the box stays where it is and the photo moves under it.
+     * Returns the crop that the box now shows.
+     */
+    fun cropTransformBy(focal: Offset, pan: Offset, zoom: Float): CropRect {
+        val box = cropBox ?: ZoomMath.cropBox(screenFrame(), cropRect).also {
+            cropBox = it
+            beginCropInteraction()
+        }
+        transform = CropViewMath.transformBy(
+            transform, focal.x, focal.y, pan.x, pan.y, zoom, box, containerWidth, containerHeight, imageWidth, imageHeight,
+        )
+        return CropViewMath.cropShownBy(box, screenFrame())
+    }
+
+    private fun placed(): ViewTransform =
+        if (cropActive && !cropInteracting) {
+            CropViewMath.fittedTransform(cropRect, containerWidth, containerHeight, imageWidth, imageHeight)
+        } else {
+            clamped(transform)
+        }
+
     fun setContainer(width: Float, height: Float) {
         containerWidth = width
         containerHeight = height
-        transform = clamped(transform)
+        if (cropActive) stopAnimation()
+        transform = placed()
     }
 
     /** The size of the picture on show, which changes with a crop or a turn. */
@@ -72,7 +139,8 @@ class EditorViewportState(private val scope: CoroutineScope) {
         if (width == imageWidth && height == imageHeight) return
         imageWidth = width
         imageHeight = height
-        transform = clamped(transform)
+        if (cropActive) stopAnimation()
+        transform = placed()
     }
 
     /** Where the photo is drawn when fitted (the zoom not applied). */
@@ -83,6 +151,7 @@ class EditorViewportState(private val scope: CoroutineScope) {
 
     /** One step of a pinch and drag; [focal] is the middle of the fingers. */
     fun transformBy(focal: Offset, pan: Offset, zoom: Float) {
+        if (cropActive) return // in the crop tool the photo moves by cropTransformBy
         transform = ZoomMath.transformBy(
             transform, focal.x, focal.y, pan.x, pan.y, zoom, containerWidth, containerHeight, imageWidth, imageHeight,
         )
@@ -137,9 +206,11 @@ fun rememberEditorViewport(): EditorViewportState {
  *  - The tool owns it: the viewport does not touch the events, and the tool works as before.
  *  - The photo owns it (a finger away from anything the tool owns, or two fingers): the viewport zooms and moves the
  *    photo and consumes the events, so a tool that had started, for instance a line being drawn, is cancelled.
- * [isToolTarget] says whether a finger at a screen position is on something the tool owns (a crop corner or the inside
- * of the box, a markup item). [isPinchOnTool] says whether two fingers around a screen position are on the chosen
- * markup item. Double tap toggles fit and zoomed in (not while drawing). Press and hold on the photo calls
+ * [isToolTarget] says whether a finger at a screen position is on something the tool owns (a crop corner or side, a
+ * markup item). [isPinchOnTool] says whether two fingers around a screen position are on the chosen
+ * markup item. Double tap toggles fit and zoomed in (not while drawing or cropping). In the crop tool the photo moves
+ * under a box that stays where it is: [onCropByPhoto] gets the crop the box shows after every step, [onCropByPhotoEnd]
+ * says the gesture is over (see [CropViewMath]). Press and hold on the photo calls
  * [onHoldOriginal] with true, and with false when the finger lifts.
  */
 @Composable
@@ -149,6 +220,8 @@ fun EditorViewport(
     isToolTarget: (Offset) -> Boolean,
     isPinchOnTool: (Offset) -> Boolean,
     onHoldOriginal: (Boolean) -> Unit,
+    onCropByPhoto: (CropRect) -> Unit,
+    onCropByPhotoEnd: () -> Unit,
     modifier: Modifier = Modifier,
     photo: @Composable BoxScope.() -> Unit,
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -157,6 +230,8 @@ fun EditorViewport(
     val currentIsToolTarget by rememberUpdatedState(isToolTarget)
     val currentIsPinchOnTool by rememberUpdatedState(isPinchOnTool)
     val currentOnHold by rememberUpdatedState(onHoldOriginal)
+    val currentOnCropByPhoto by rememberUpdatedState(onCropByPhoto)
+    val currentOnCropByPhotoEnd by rememberUpdatedState(onCropByPhotoEnd)
     val feedback = LocalHapticFeedback.current
 
     Box(
@@ -191,11 +266,21 @@ fun EditorViewport(
                             val zoom = event.calculateZoom()
                             val pan = event.calculatePan()
                             if (zoom != 1f || pan != Offset.Zero) {
-                                viewport.transformBy(event.calculateCentroid(useCurrent = false), pan, zoom)
+                                val focal = event.calculateCentroid(useCurrent = false)
+                                if (viewport.cropActive) {
+                                    currentOnCropByPhoto(viewport.cropTransformBy(focal, pan, zoom))
+                                } else {
+                                    viewport.transformBy(focal, pan, zoom)
+                                }
                             }
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (photoOwns && viewport.cropInteracting) {
+                        // The crop moved with the photo: one step for Undo, then the box and the photo come together.
+                        currentOnCropByPhotoEnd()
+                        viewport.endCropInteraction()
+                    }
                 }
             }
             // 2. Double tap, and press and hold. Main pass: a tool that used the touch has consumed it by then.

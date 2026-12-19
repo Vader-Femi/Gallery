@@ -306,29 +306,34 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    fun dragCropCorner(corner: CropCorner, dx: Float, dy: Float) {
+    /** [bounds]: the part of the photo that is on screen, so that a handle is never dragged out of reach. */
+    fun dragCropCorner(corner: CropCorner, dx: Float, dy: Float, bounds: CropRect) {
         val oriented = _state.value.oriented ?: return
         beginChange()
         _state.update {
             val ratio = it.aspect.ratio(oriented.width, oriented.height)
-            val crop = CropMath.dragCorner(it.edit.crop, corner, dx, dy, oriented.width, oriented.height, ratio)
+            val crop = CropMath.dragCorner(it.edit.crop, corner, dx, dy, oriented.width, oriented.height, ratio, bounds)
             it.copy(edit = it.edit.copy(crop = crop))
         }
     }
 
-    fun dragCropEdge(edge: CropEdge, dx: Float, dy: Float) {
+    fun dragCropEdge(edge: CropEdge, dx: Float, dy: Float, bounds: CropRect) {
         val oriented = _state.value.oriented ?: return
         beginChange()
         _state.update {
             val ratio = it.aspect.ratio(oriented.width, oriented.height)
-            val crop = CropMath.dragEdge(it.edit.crop, edge, dx, dy, oriented.width, oriented.height, ratio)
+            val crop = CropMath.dragEdge(it.edit.crop, edge, dx, dy, oriented.width, oriented.height, ratio, bounds)
             it.copy(edit = it.edit.copy(crop = crop))
         }
     }
 
-    fun moveCrop(dx: Float, dy: Float) {
+    /**
+     * The photo was pinched or moved under the crop box: the crop is whatever the box shows now. One step for Undo
+     * ([commitChange] at the end of the gesture), like a drag of a handle.
+     */
+    fun setCropByPhoto(crop: CropRect) {
         beginChange()
-        _state.update { it.copy(edit = it.edit.copy(crop = CropMath.move(it.edit.crop, dx, dy))) }
+        _state.update { it.copy(edit = it.edit.copy(crop = crop)) }
     }
 
     // ---- adjustments and filters ----------------------------------------------------------

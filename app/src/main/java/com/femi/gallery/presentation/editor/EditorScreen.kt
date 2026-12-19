@@ -85,6 +85,7 @@ import com.femi.gallery.presentation.common.ExpressivePillButton
 import com.femi.gallery.presentation.selection.WriteRequestHandler
 import com.femi.gallery.presentation.viewer.ViewerIconButton
 import com.femi.gallery.presentation.common.surfaceContainerBar
+import com.femi.gallery.domain.edit.CropTouch
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -213,7 +214,7 @@ fun EditorScreen(
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 EditorCanvas(state = state, viewModel = viewModel, colorFilter = previewFilter, viewport = viewport)
-                FitButton(viewport = viewport, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp))
+                FitButton(viewport = viewport, hidden = state.tool == EditorTool.Crop, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp))
                 if (state.saving) {
                     Box(
                         modifier = Modifier
@@ -372,11 +373,12 @@ private fun EditorBottomBar(state: EditorUiState, viewModel: EditorViewModel, mo
     }
 }
 
-/** Brings the photo back to fit; it is there only while the photo is zoomed in. */
+/** Brings the photo back to fit; it is there only while the photo is zoomed in (and not in the crop tool). */
 @Composable
-private fun FitButton(viewport: EditorViewportState, modifier: Modifier = Modifier) {
+private fun FitButton(viewport: EditorViewportState, hidden: Boolean, modifier: Modifier = Modifier) {
     AnimatedVisibility(
-        visible = ZoomMath.isZoomed(viewport.transform),
+        // Not in the crop tool: there the box and the photo are always brought together after a gesture.
+        visible = !hidden && ZoomMath.isZoomed(viewport.transform),
         modifier = modifier,
         enter = fadeIn(),
         exit = fadeOut(),
@@ -413,10 +415,10 @@ private fun EditorCanvas(
                     }
                     ) ?: return@Box
                 val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-                SideEffect { viewport.setPhoto(bitmap.width, bitmap.height) }
-
-                // The crop box works on the whole photo, and a turn changes its shape: start from fit again.
                 val cropTool = state.tool == EditorTool.Crop
+                // In this order: the viewport must know about the crop tool before it places a photo of a new size.
+                SideEffect { viewport.syncCrop(cropping, state.edit.crop) }
+                SideEffect { viewport.setPhoto(bitmap.width, bitmap.height) }
 
                 // Zoomed in, the 2048 px preview runs out of pixels: once the zoom has settled, the part of the photo on
                 // screen is read again at full size and drawn over it (see RegionMath). Not while cropping, with the
@@ -452,8 +454,26 @@ private fun EditorCanvas(
                         sharpPatch = if (wanted == null) null else viewModel.sharpPatch(wanted, maxOf(width, height).roundToInt())
                     }
                 }
+                // The crop box works on the whole photo, and a turn changes its shape: start from fit again.
                 LaunchedEffect(cropTool, state.edit.rotationTurns, state.edit.flipHorizontal, state.edit.flipVertical) {
                     viewport.reset()
+                }
+                // In the crop tool the box and the photo are brought together (the box as large as the screen allows)
+                // when the tool opens, when the crop changes from outside a gesture (an aspect, Undo, a turn) and when a
+                // gesture is over. Not while a gesture is going on.
+                LaunchedEffect(
+                    cropping,
+                    state.edit.crop,
+                    state.edit.rotationTurns,
+                    state.edit.flipHorizontal,
+                    state.edit.flipVertical,
+                    viewport.cropInteracting,
+                ) {
+                    if (cropping && !viewport.cropInteracting) viewport.fitToCrop(state.edit.crop, animated = true)
+                }
+                // Holding to see the original shows the whole photo; it goes back to the crop when the finger lifts.
+                LaunchedEffect(showingOriginal) {
+                    if (showingOriginal && cropTool) viewport.animateToFit()
                 }
 
                 val density = LocalDensity.current
@@ -491,8 +511,10 @@ private fun EditorCanvas(
                             TouchMode.PhotoOnly -> false
                             TouchMode.MarkupDraw -> true
                             TouchMode.Crop -> {
+                                // A corner or a side is the tool's; a finger inside the box moves the photo under it.
                                 val box = ZoomMath.cropBox(viewport.screenFrame(), state.edit.crop)
-                                CropHitTest.at(position.x, position.y, box, grabRadius) != null
+                                val hit = CropHitTest.at(position.x, position.y, box, grabRadius)
+                                hit != null && hit != CropTouch.Move
                             }
                             TouchMode.MarkupMove -> markupItemAt(viewport, state.edit.markup, position)
                         }
@@ -502,6 +524,8 @@ private fun EditorCanvas(
                         markupItemAt(viewport, chosen, middle)
                     },
                     onHoldOriginal = viewModel::setShowOriginal,
+                    onCropByPhoto = viewModel::setCropByPhoto,
+                    onCropByPhotoEnd = viewModel::commitChange,
                     modifier = Modifier.fillMaxSize().padding(horizontal = sideInset, vertical = endInset),
                     photo = {
                         Image(
@@ -547,7 +571,6 @@ private fun EditorCanvas(
                                 crop = state.edit.crop,
                                 onDragCorner = viewModel::dragCropCorner,
                                 onDragEdge = viewModel::dragCropEdge,
-                                onMove = viewModel::moveCrop,
                                 onDragEnd = viewModel::commitChange,
                                 modifier = Modifier.fillMaxSize(),
                             )

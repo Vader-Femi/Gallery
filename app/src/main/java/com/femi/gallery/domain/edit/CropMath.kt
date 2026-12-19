@@ -54,7 +54,8 @@ object CropMath {
 
     /**
      * Drags one corner by ([dx], [dy]) while the opposite corner stays put. With an [aspect]
-     * (width/height in pixels) the crop keeps that shape.
+     * (width/height in pixels) the crop keeps that shape. The crop stays inside [bounds] (the whole photo by default; the
+     * crop tool passes the part of the photo that is on screen, so that a handle never leaves the screen).
      */
     fun dragCorner(
         rect: CropRect,
@@ -64,13 +65,14 @@ object CropMath {
         imageWidth: Int,
         imageHeight: Int,
         aspect: Float? = null,
+        bounds: CropRect = CropRect.Full,
     ): CropRect {
         val anchorX = if (corner.isLeft) rect.right else rect.left
         val anchorY = if (corner.isTop) rect.bottom else rect.top
         val dirX = if (corner.isLeft) -1f else 1f
         val dirY = if (corner.isTop) -1f else 1f
-        val roomX = if (corner.isLeft) anchorX else 1f - anchorX
-        val roomY = if (corner.isTop) anchorY else 1f - anchorY
+        val roomX = max(0f, if (corner.isLeft) anchorX - bounds.left else bounds.right - anchorX)
+        val roomY = max(0f, if (corner.isTop) anchorY - bounds.top else bounds.bottom - anchorY)
 
         val draggedX = (if (corner.isLeft) rect.left else rect.right) + dx
         val draggedY = (if (corner.isTop) rect.top else rect.bottom) + dy
@@ -105,7 +107,7 @@ object CropMath {
     /**
      * Drags one side by ([dx], [dy]) (only the part along the side counts) while the opposite side stays put. Free,
      * only that side moves. With an [aspect] (width/height in pixels) the other direction follows to keep the shape,
-     * growing or shrinking evenly around its own middle and never leaving the image.
+     * growing or shrinking evenly around its own middle and never leaving the image (or [bounds]).
      */
     fun dragEdge(
         rect: CropRect,
@@ -115,12 +117,13 @@ object CropMath {
         imageWidth: Int,
         imageHeight: Int,
         aspect: Float? = null,
+        bounds: CropRect = CropRect.Full,
     ): CropRect {
         val shape = aspect != null && imageWidth > 0 && imageHeight > 0
         val dir = if (edge.isStart) -1f else 1f
         if (edge.horizontal) {
             val anchor = if (edge.isStart) rect.right else rect.left
-            val room = if (edge.isStart) anchor else 1f - anchor
+            val room = max(0f, if (edge.isStart) anchor - bounds.left else bounds.right - anchor)
             val dragged = (if (edge.isStart) rect.left else rect.right) + dx
             var size = ((dragged - anchor) * dir).coerceIn(min(MIN_SIZE, room), room)
             var top = rect.top
@@ -129,7 +132,7 @@ object CropMath {
                 // Height as a fraction of the image for each unit of width, to keep the pixel shape.
                 val heightPerWidth = imageWidth / aspect!! / imageHeight
                 val middle = (rect.top + rect.bottom) / 2f
-                val maxSize = 2f * min(middle, 1f - middle) / heightPerWidth
+                val maxSize = max(0f, 2f * min(middle - bounds.top, bounds.bottom - middle) / heightPerWidth)
                 size = size.coerceAtMost(maxSize)
                 size = max(size, min(MIN_SIZE / heightPerWidth, min(room, maxSize)))
                 val height = size * heightPerWidth
@@ -140,7 +143,7 @@ object CropMath {
             return CropRect(left, top, left + size, bottom)
         }
         val anchor = if (edge.isStart) rect.bottom else rect.top
-        val room = if (edge.isStart) anchor else 1f - anchor
+        val room = max(0f, if (edge.isStart) anchor - bounds.top else bounds.bottom - anchor)
         val dragged = (if (edge.isStart) rect.top else rect.bottom) + dy
         var size = ((dragged - anchor) * dir).coerceIn(min(MIN_SIZE, room), room)
         var left = rect.left
@@ -148,7 +151,7 @@ object CropMath {
         if (shape) {
             val widthPerHeight = imageHeight * aspect!! / imageWidth
             val middle = (rect.left + rect.right) / 2f
-            val maxSize = 2f * min(middle, 1f - middle) / widthPerHeight
+            val maxSize = max(0f, 2f * min(middle - bounds.left, bounds.right - middle) / widthPerHeight)
             size = size.coerceAtMost(maxSize)
             size = max(size, min(MIN_SIZE / widthPerHeight, min(room, maxSize)))
             val width = size * widthPerHeight

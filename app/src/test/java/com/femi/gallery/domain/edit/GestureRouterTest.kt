@@ -44,9 +44,9 @@ class GestureRouterTest {
     }
 
     @Test
-    fun doubleTapZoomsEverywhereButWhileDrawing() {
+    fun doubleTapZoomsEverywhereButWhileDrawingAndCropping() {
         for (mode in TouchMode.entries) {
-            assertEquals(mode != TouchMode.MarkupDraw, GestureRouter.allowsDoubleTapZoom(mode))
+            assertEquals(mode != TouchMode.MarkupDraw && mode != TouchMode.Crop, GestureRouter.allowsDoubleTapZoom(mode))
         }
     }
 
