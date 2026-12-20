@@ -170,4 +170,48 @@ class CropViewMathTest {
         assertEquals(t, CropViewMath.transformBy(t, 0f, 0f, 1f, 1f, 2f, PhotoFrame(0f, 0f, 0f, 0f), w, h, iw, ih))
         assertTrue(CropViewMath.cropShownBy(PhotoFrame(0f, 0f, 1f, 1f), PhotoFrame(0f, 0f, 0f, 0f)).isFull)
     }
+
+    /**
+     * The crash from the first build: zoomed out until the photo just covers the box, the allowed range of the offset
+     * came out empty by a rounding error (0.0002 px) and coerceIn threw. Every size, crop and gesture here must work.
+     */
+    @Test
+    fun zoomingOutToTheBoxNeverFailsOnRoundingAndKeepsTheBoxCovered() {
+        val sizes = listOf(1080f to 2400f, 1080f to 1900f, 1000f to 2000f, 977f to 1733f, 1440f to 3120f)
+        val images = listOf(4000 to 3000, 3000 to 4000, 2048 to 1536, 1536 to 2048, 4032 to 3024, 1000 to 1000)
+        var seed = 12345
+        fun next(): Float {
+            seed = seed * 1103515245 + 12345
+            return ((seed ushr 8) and 0xFFFF) / 65535f
+        }
+        var checked = 0
+        for ((cw, ch) in sizes) for ((iw, ih) in images) repeat(40) {
+            val left = next() * 0.6f
+            val top = next() * 0.6f
+            val crop = CropRect(left, top, left + 0.1f + next() * (1f - left - 0.1f), top + 0.1f + next() * (1f - top - 0.1f))
+            val box = CropViewMath.fitBox(cw, ch, crop, iw, ih)
+            var t = CropViewMath.transformFor(crop, box, cw, ch, iw, ih)
+            for (step in 0 until 6) {
+                val zoom = if (step % 2 == 0) 0.001f else 1f + next()
+                t = CropViewMath.transformBy(t, next() * cw, next() * ch, (next() - 0.5f) * 3000f, (next() - 0.5f) * 3000f, zoom, box, cw, ch, iw, ih)
+                val frame = ZoomMath.screenFrame(t, cw, ch, iw, ih)
+                assertTrue("covers left", frame.left <= box.left + 0.5f)
+                assertTrue("covers top", frame.top <= box.top + 0.5f)
+                assertTrue("covers right", frame.right >= box.right - 0.5f)
+                assertTrue("covers bottom", frame.bottom >= box.bottom - 0.5f)
+                val shown = CropViewMath.cropShownBy(box, frame)
+                assertTrue(shown.width > 0f && shown.height > 0f)
+                checked++
+            }
+        }
+        assertTrue(checked > 1000)
+    }
+
+    @Test
+    fun aBoxExactlyAsTallAsThePhotoFitsWithoutFailing() {
+        // The photo fitted in the viewport and a box that is the whole photo, then zoomed out as far as it goes.
+        val box = CropViewMath.fitBox(w, h, CropRect.Full, iw, ih)
+        val t = CropViewMath.transformBy(ViewTransform.Fit, 500f, 1000f, 0f, 0f, 0.0001f, box, w, h, iw, ih)
+        assertEquals(1f, t.scale, 0.0001f)
+    }
 }

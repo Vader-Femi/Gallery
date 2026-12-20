@@ -234,4 +234,12 @@ class EditorGuardTest {
         assertTrue("the view model passes the bounds on", model.contains("CropMath.dragCorner(it.edit.crop, corner, dx, dy, oriented.width, oriented.height, ratio, bounds)") && model.contains("CropMath.dragEdge(it.edit.crop, edge, dx, dy, oriented.width, oriented.height, ratio, bounds)"))
         assertTrue("the dimmed photo is clipped to the screen", cropOverlay.contains("clipRect(0f, 0f, size.width, size.height)"))
     }
+
+    @Test
+    fun theCropViewMathNeverCoercesIntoARangeThatCanBeEmpty() {
+        // coerceIn throws when the low end is above the high end; zoomed out to the box the two differ by rounding (crash in patch 168).
+        val math = source("domain/edit/CropViewMath.kt")
+        assertTrue("the photo's offset is kept by within(), which cannot throw", math.contains("within(offsetX,") && math.contains("within(offsetY,"))
+        assertFalse("no coerceIn on a computed range for the offset", math.contains("offsetX.coerceIn") || math.contains("offsetY.coerceIn"))
+    }
 }

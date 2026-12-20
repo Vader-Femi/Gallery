@@ -103,10 +103,18 @@ object CropViewMath {
         // The photo's left edge must be at or before the box's, its right edge at or past the box's (and the same up and down).
         val baseX = centreX + (fit.left - centreX) * scale
         val baseY = centreY + (fit.top - centreY) * scale
-        offsetX = offsetX.coerceIn(box.right - fit.width * scale - baseX, box.left - baseX)
-        offsetY = offsetY.coerceIn(box.bottom - fit.height * scale - baseY, box.top - baseY)
+        offsetX = within(offsetX, box.right - fit.width * scale - baseX, box.left - baseX)
+        offsetY = within(offsetY, box.bottom - fit.height * scale - baseY, box.top - baseY)
         return ViewTransform(scale, offsetX, offsetY)
     }
+
+    /**
+     * [value] kept between [low] and [high]. Zoomed out until the photo just covers the box, the two come out the same
+     * up to rounding and [low] can end up a hair above [high]: coerceIn throws on that (it crashed the first build), so
+     * then the middle between them is the answer.
+     */
+    private fun within(value: Float, low: Float, high: Float): Float =
+        if (low >= high) (low + high) / 2f else value.coerceIn(low, high)
 
     /**
      * The part of the photo that is on screen, as fractions of the photo: the most a handle can be dragged out to, so
